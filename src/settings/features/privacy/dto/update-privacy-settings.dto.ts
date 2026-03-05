@@ -4,11 +4,7 @@ import { IsBoolean, IsEnum, IsOptional } from 'class-validator';
 export class UpdatePrivacySettingsDto {
   @IsBoolean()
   @IsOptional()
-  onlineVisibility!: boolean;
-
-  @IsBoolean()
-  @IsOptional()
-  lastSeenVisibility!: boolean;
+  presenceVisibility!: boolean;
 
   @IsBoolean()
   @IsOptional()

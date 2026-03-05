@@ -1,8 +1,7 @@
 import { PrivacyLevel } from '@prisma/client';
 
 export type UpdatePrivacySettingsInput = Partial<{
-  onlineVisibility: boolean;
-  lastSeenVisibility: boolean;
+  presenceVisibility: boolean;
   readReceiptsVisibility: boolean;
   avatarVisibility: PrivacyLevel;
   usernameSearch: PrivacyLevel;

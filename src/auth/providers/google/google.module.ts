@@ -8,6 +8,9 @@ import { GoogleCallbackService } from './services/google-callback.service';
 import { AuthProviderRepository } from './repository/auth-provider.repository';
 import { GoogleOAuthService } from './services/google-oauth.service';
 import { GoogleUserResolverService } from './services/google-user-resolver.service';
+import { GoogleUserStatusService } from './services/google-user-status.service';
+import { GoogleProviderRecordService } from './services/google-provider-record.service';
+import { GoogleUserCreationService } from './services/google-user-creation.service';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { UsersModule } from 'src/users/users.module';
 import { CommonModule } from 'src/common/common.module';
@@ -39,6 +42,9 @@ import { NotificationsSettingsModule } from 'src/settings/features/notifications
     GoogleUserResolverService,
     AuthProviderRepository,
     GoogleLoggingService,
+    GoogleUserStatusService,
+    GoogleProviderRecordService,
+    GoogleUserCreationService,
   ],
   exports: [GoogleService, AuthProviderRepository],
   controllers: [GoogleController],

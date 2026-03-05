@@ -9,7 +9,6 @@ type BlockWithBlockedUser = Prisma.BlockGetPayload<{
         id: true;
         name: true;
         username: true;
-        avatarUrl: true;
         status: true;
       };
     };
@@ -72,7 +71,6 @@ export class BlockRepository {
             id: true,
             name: true,
             username: true,
-            avatarUrl: true,
             status: true,
           },
         },

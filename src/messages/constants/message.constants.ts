@@ -1,0 +1,2 @@
+export const MESSAGE_DELETE_WINDOW_MS = 15 * 60 * 1000;
+export const MESSAGE_EDIT_WINDOW_MS = 15 * 60 * 1000;

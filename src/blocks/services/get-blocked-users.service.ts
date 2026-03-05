@@ -36,7 +36,7 @@ export class GetBlockedUsersService {
       blockedUserId: row.blockedId,
       name: row.blocked.name,
       username: row.blocked.username,
-      avatarUrl: row.blocked.avatarUrl,
+      avatarUrl: null,
       status: row.blocked.status,
       blockedAt: row.createdAt,
     }));

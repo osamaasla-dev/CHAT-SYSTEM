@@ -10,7 +10,11 @@ export type ContactWithUser = Prisma.ContactGetPayload<{
         id: true;
         name: true;
         username: true;
-        avatarUrl: true;
+        avatarMedia: {
+          select: {
+            publicId: true;
+          };
+        };
         status: true;
         blocksReceived: {
           select: {
@@ -61,10 +65,36 @@ export class ContactRepository {
     ownerId: string,
     limit: number,
     cursor?: string,
+    search?: string,
     tx?: Prisma.TransactionClient,
   ): Promise<ContactWithUser[]> {
+    const where: Prisma.ContactWhereInput = {
+      ownerId,
+      contact: {
+        ...(search
+          ? {
+              OR: [
+                { name: { contains: search } },
+                { username: { contains: search } },
+              ],
+            }
+          : {}),
+        // Exclude contacts where either side has blocked the other
+        blocksReceived: {
+          none: {
+            blockerId: ownerId,
+          },
+        },
+        blocksInitiated: {
+          none: {
+            blockedId: ownerId,
+          },
+        },
+      },
+    };
+
     return this.getClient(tx).contact.findMany({
-      where: { ownerId },
+      where,
       orderBy: { createdAt: 'desc' },
       include: {
         contact: {
@@ -72,7 +102,11 @@ export class ContactRepository {
             id: true,
             name: true,
             username: true,
-            avatarUrl: true,
+            avatarMedia: {
+              select: {
+                publicId: true,
+              },
+            },
             status: true,
             blocksReceived: {
               where: {

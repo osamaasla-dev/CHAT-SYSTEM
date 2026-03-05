@@ -35,6 +35,7 @@ export class ContactsController {
       ownerId: user.id,
       limit: query.limit,
       cursor: query.cursor,
+      search: query.search,
     });
   }
 

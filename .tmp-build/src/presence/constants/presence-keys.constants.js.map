@@ -1,0 +1,1 @@
+{"version":3,"file":"presence-keys.constants.js","sourceRoot":"","sources":["../../../../src/presence/constants/presence-keys.constants.ts"],"names":[],"mappings":";;;AAAa,QAAA,aAAa,GAAG;IAC3B,OAAO,EAAE,CAAC,SAAiB,EAAE,EAAE,CAAC,oBAAoB,SAAS,EAAE;IAC/D,YAAY,EAAE,CAAC,MAAc,EAAE,EAAE,CAAC,iBAAiB,MAAM,WAAW;IACpE,SAAS,EAAE,CAAC,MAAc,EAAE,EAAE,CAAC,iBAAiB,MAAM,QAAQ;CACtD,CAAC"}

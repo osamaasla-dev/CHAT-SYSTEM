@@ -1,0 +1,1 @@
+{"version":3,"file":"rate-limit.constants.js","sourceRoot":"","sources":["../../../../../../src/settings/features/notifications/constants/rate-limit.constants.ts"],"names":[],"mappings":";;;AAAa,QAAA,yCAAyC,GAAG;IACvD,2BAA2B,EAAE;QAC3B,SAAS,EAAE,+BAA+B;QAC1C,KAAK,EAAE,EAAE;QACT,aAAa,EAAE,EAAE,GAAG,EAAE,GAAG,EAAE;KAC5B;CACO,CAAC"}

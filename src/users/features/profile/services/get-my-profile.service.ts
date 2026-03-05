@@ -1,15 +1,17 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { UsersService } from 'src/users/users.service';
 import { MyProfileInfo } from '../types/my-profile.types';
 import { RateLimitService } from 'src/common/services/rate-limit.service';
 import { PROFILE_RATE_LIMITS } from '../constants/rate-limit.constants';
+import { MediaUrlService } from 'src/media/services/media-url.service';
+import { UsersRepository } from 'src/users/repositories/users.repository';
 
 @Injectable()
 export class GetMyProfileService {
   private readonly logger = new Logger(GetMyProfileService.name);
   constructor(
-    private readonly usersService: UsersService,
     private readonly rateLimitService: RateLimitService,
+    private readonly mediaUrlService: MediaUrlService,
+    private readonly usersRepository: UsersRepository,
   ) {}
 
   async getByUserId(userId: string): Promise<MyProfileInfo> {
@@ -25,11 +27,22 @@ export class GetMyProfileService {
     });
     try {
       this.logger.log(`Getting profile for user ${userId} started`);
-      const user = await this.usersService.ensureUserExists(userId);
+      const user = await this.usersRepository.findByIdWithAvatarMedia(userId);
+
+      if (!user) {
+        throw new BadRequestException('USER_NOT_FOUND');
+      }
+
       this.logger.log(`Getting profile for user ${userId} successfully`);
 
+      const avatarUrl = user.avatarMedia
+        ? this.mediaUrlService.generateUrl({
+            publicId: user.avatarMedia.publicId,
+          }).url
+        : null;
+
       return {
-        avatarUrl: user.avatarUrl ?? null,
+        avatarUrl,
         username: user.username,
         name: user.name,
         email: user.email,

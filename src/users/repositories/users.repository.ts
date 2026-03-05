@@ -1,25 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Prisma, User } from '@prisma/client';
-
-type SearchUserQueryResult = Prisma.UserGetPayload<{
-  select: {
-    id: true;
-    name: true;
-    username: true;
-    avatarUrl: true;
-    status: true;
-    blocksInitiated: {
-      select: { id: true };
-    };
-    blocksReceived: {
-      select: { id: true };
-    };
-    contactsReceived: {
-      select: { id: true };
-    };
-  };
-}>;
+import type {
+  SearchUserQueryResult,
+  UserWithAvatarPrivacyAndContact,
+} from '../types/user.type';
 
 @Injectable()
 export class UsersRepository {
@@ -43,6 +28,63 @@ export class UsersRepository {
     return this.getClient(tx).user.findUnique({ where });
   }
 
+  findByIdWithAvatarMedia(
+    id: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<
+    | (User & {
+        avatarMedia: {
+          publicId: string;
+        } | null;
+      })
+    | null
+  > {
+    return this.getClient(tx).user.findUnique({
+      where: { id },
+      include: {
+        avatarMedia: {
+          select: {
+            publicId: true,
+          },
+        },
+      },
+    });
+  }
+
+  findUserWithAvatarPrivacyAndContact(
+    ownerId: string,
+    viewerId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<UserWithAvatarPrivacyAndContact | null> {
+    return this.getClient(tx).user.findFirst({
+      where: {
+        id: ownerId,
+        blocksInitiated: {
+          none: {
+            blockedId: viewerId,
+          },
+        },
+        blocksReceived: {
+          none: {
+            blockerId: viewerId,
+          },
+        },
+      },
+      select: {
+        id: true,
+        settings: {
+          select: {
+            avatarVisibility: true,
+          },
+        },
+        contactsOwned: {
+          where: { contactId: viewerId },
+          select: { id: true },
+        },
+      },
+    }) as Promise<UserWithAvatarPrivacyAndContact | null>;
+  }
+
   findForUsernameSearch(
     username: string,
     requesterId: string,
@@ -54,7 +96,12 @@ export class UsersRepository {
         id: true,
         name: true,
         username: true,
-        avatarUrl: true,
+        avatarMediaId: true,
+        avatarMedia: {
+          select: {
+            publicId: true,
+          },
+        },
         status: true,
         blocksInitiated: {
           where: { blockedId: requesterId },
@@ -81,7 +128,7 @@ export class UsersRepository {
 
   update(
     where: Prisma.UserWhereUniqueInput,
-    data: Prisma.UserUpdateInput,
+    data: Prisma.UserUncheckedUpdateInput,
     tx?: Prisma.TransactionClient,
   ) {
     return this.getClient(tx).user.update({ where, data });

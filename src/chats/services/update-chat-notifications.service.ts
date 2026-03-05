@@ -1,0 +1,99 @@
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { ChatParticipantRepository } from '../repositories/chat-participant.repository';
+import { RateLimitService } from 'src/common/services/rate-limit.service';
+import { CHAT_RATE_LIMITS } from '../constants/rate-limit.constants';
+
+@Injectable()
+export class UpdateChatNotificationsService {
+  private readonly logger = new Logger(UpdateChatNotificationsService.name);
+
+  constructor(
+    private readonly chatParticipantRepository: ChatParticipantRepository,
+    private readonly rateLimitService: RateLimitService,
+  ) {}
+
+  async execute(
+    userId: string,
+    chatId: string,
+    mute: boolean,
+    muteUntilIso: string | null,
+    muteForever = false,
+  ): Promise<void> {
+    let normalizedMuteUntil: Date | null = null;
+
+    // If we are unmuting, always clear mute flags and skip time validation
+    if (!mute) {
+      normalizedMuteUntil = null;
+    } else if (!muteForever && muteUntilIso !== null) {
+      const parsed = new Date(muteUntilIso);
+
+      if (Number.isNaN(parsed.getTime())) {
+        this.logger.warn(
+          `MuteChatNotificationsService: invalid muteUntil format for user ${userId} and chat ${chatId}: ${muteUntilIso}`,
+        );
+        throw new BadRequestException('INVALID_MUTE_UNTIL');
+      }
+
+      const now = new Date();
+
+      if (parsed <= now) {
+        this.logger.warn(
+          `MuteChatNotificationsService: muteUntil is in the past for user ${userId} and chat ${chatId}: ${muteUntilIso}`,
+        );
+        throw new BadRequestException('MUTE_UNTIL_IN_PAST');
+      }
+
+      normalizedMuteUntil = parsed;
+    }
+
+    const notificationsMuted = mute
+      ? muteForever || normalizedMuteUntil !== null
+      : false;
+
+    this.logger.log(
+      `${mute ? 'Muting' : 'Unmuting'} chat notifications for chat ${chatId} and user ${userId} started (muteUntil=${normalizedMuteUntil?.toISOString() ?? 'null'}, muteForever=${muteForever})`,
+    );
+
+    const { keyPrefix, limit, windowSeconds } = CHAT_RATE_LIMITS.muteChat;
+
+    await this.rateLimitService.enforceRateLimit({
+      keyPrefix,
+      identifier: userId,
+      limit,
+      windowSeconds,
+      logContext: `chats:mute userId=${userId} chatId=${chatId}`,
+    });
+
+    try {
+      const participant = await this.chatParticipantRepository.update(
+        {
+          chatId_userId: {
+            chatId,
+            userId,
+          },
+        },
+        {
+          notificationsMuted,
+          muteUntil: normalizedMuteUntil,
+        },
+      );
+
+      if (!participant) {
+        this.logger.warn(
+          `UpdateMuteChatNotificationsService: participant not found for chat ${chatId} and user ${userId}`,
+        );
+        throw new BadRequestException('CHAT_NOT_FOUND');
+      }
+
+      this.logger.log(
+        `${mute ? 'Muting' : 'Unmuting'} chat notifications for chat ${chatId} and user ${userId} success`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to update mute state for chat ${chatId} and user ${userId}`,
+        error,
+      );
+      throw new BadRequestException('FAILED');
+    }
+  }
+}

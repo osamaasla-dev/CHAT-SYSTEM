@@ -18,6 +18,10 @@ import { ModerationModule } from './moderation/moderation.module';
 import { SettingsModule } from './settings/settings.module';
 import { BlocksModule } from './blocks/blocks.module';
 import { ContactsModule } from './contacts/contacts.module';
+import { WebsocketModule } from './websocket/websocket.module';
+import { PresenceModule } from './presence/presence.module';
+import { ChatsModule } from './chats/chats.module';
+import { MessagesModule } from './messages/messages.module';
 
 @Module({
   imports: [
@@ -40,6 +44,10 @@ import { ContactsModule } from './contacts/contacts.module';
     SettingsModule,
     BlocksModule,
     ContactsModule,
+    WebsocketModule,
+    PresenceModule,
+    ChatsModule,
+    MessagesModule,
   ],
   controllers: [AppController],
   providers: [

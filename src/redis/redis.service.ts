@@ -58,6 +58,26 @@ export class RedisService {
     return (await this.redis.del(key)) ?? 0;
   }
 
+  async sAdd(key: string, ...members: string[]): Promise<number> {
+    if (members.length === 0) return 0;
+    return this.redis.sadd(key, members);
+  }
+
+  async sRem(key: string, ...members: string[]): Promise<number> {
+    if (members.length === 0) return 0;
+    return this.redis.srem(key, members);
+  }
+
+  async sMembers(key: string): Promise<string[]> {
+    const result = await this.redis.smembers<string[]>(key);
+    return result ?? [];
+  }
+
+  async sCard(key: string): Promise<number> {
+    const result = await this.redis.scard(key);
+    return result ?? 0;
+  }
+
   async increment(key: string, amount = 1): Promise<number> {
     return this.redis.incrby(key, amount);
   }

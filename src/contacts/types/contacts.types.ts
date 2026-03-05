@@ -2,6 +2,7 @@ export interface GetContactsParams {
   ownerId: string;
   limit?: number;
   cursor?: string | null;
+  search?: string;
 }
 
 export interface ContactListItem {

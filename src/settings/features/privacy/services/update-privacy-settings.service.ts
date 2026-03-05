@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import type { Prisma, PrivacyLevel } from '@prisma/client';
 import { PrivacySettingsRepository } from '../repositories/privacy-settings.repository';
 import { RateLimitService } from 'src/common/services/rate-limit.service';
 import { UPDATE_PRIVACY_SETTINGS_RATE_LIMITS } from '../constants/rate-limit.constants';
@@ -49,7 +50,33 @@ export class UpdatePrivacySettingsService {
     }
 
     const [field, value] = definedEntries[0];
-    const updateData = { [field]: value } as UpdatePrivacySettingsInput;
+    const updateData: Prisma.PrivacySettingsUpdateInput = {};
+
+    switch (field) {
+      case 'presenceVisibility':
+        updateData.presenceVisibility = value as boolean;
+        break;
+      case 'readReceiptsVisibility': {
+        const nextValue = value as boolean;
+        updateData.readReceiptsVisibility = nextValue;
+
+        if (nextValue !== userPrivacy.readReceiptsVisibility) {
+          updateData.readReceiptsVisibilityUpdatedAt = new Date();
+        }
+        break;
+      }
+      case 'avatarVisibility':
+        updateData.avatarVisibility = value as PrivacyLevel;
+        break;
+      case 'usernameSearch':
+        updateData.usernameSearch = value as PrivacyLevel;
+        break;
+      case 'allowDirectMessages':
+        updateData.allowDirectMessages = value as PrivacyLevel;
+        break;
+      default:
+        throw new BadRequestException('INVALID_PRIVACY_FIELD');
+    }
 
     try {
       this.logger.log(`Updating privacy settings for user ${userId}`);

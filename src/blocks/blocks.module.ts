@@ -8,6 +8,7 @@ import { GetBlockedUsersCountService } from './services/get-blocked-users-count.
 import { BlockRepository } from './repositories/block.repository';
 import { SessionsModule } from 'src/sessions/sessions.module';
 import { CommonModule } from 'src/common/common.module';
+import { BlocksService } from './blocks.service';
 
 @Module({
   imports: [PrismaModule, SessionsModule, CommonModule],
@@ -18,6 +19,8 @@ import { CommonModule } from 'src/common/common.module';
     GetBlockedUsersCountService,
     DeleteBlockService,
     CreateBlockService,
+    BlocksService,
   ],
+  exports: [BlocksService],
 })
 export class BlocksModule {}

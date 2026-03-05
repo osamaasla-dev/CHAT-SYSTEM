@@ -22,6 +22,7 @@ export class MediaUploadService {
     const options: UploadApiOptions = {
       folder: params.folder,
       resource_type: 'image',
+      type: 'authenticated',
     };
 
     return new Promise<UploadImageResult>((resolve, reject) => {
@@ -35,8 +36,8 @@ export class MediaUploadService {
           }
 
           resolve({
-            url: result.secure_url ?? result.url,
             publicId: result.public_id,
+            url: result.secure_url ?? result.url ?? '',
           });
         },
       );

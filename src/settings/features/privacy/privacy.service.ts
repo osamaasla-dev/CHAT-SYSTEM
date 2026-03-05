@@ -37,4 +37,12 @@ export class PrivacyService {
       tx,
     );
   }
+
+  async isPresenceHidden(
+    userId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const settings = await this.ensureSettingsForUser(userId, tx);
+    return !settings.presenceVisibility;
+  }
 }

@@ -12,10 +12,10 @@ export interface MyProfileInfo {
 
 export interface ChangeAvatarParams {
   userId: string;
-  stream: NodeJS.ReadableStream | undefined;
+  avatarMediaId: string;
 }
 
 export interface ChangeAvatarResult {
-  avatarUrl: string;
+  mediaId: string;
   publicId: string;
 }

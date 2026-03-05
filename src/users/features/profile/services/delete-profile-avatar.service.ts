@@ -4,6 +4,7 @@ import { UsersRepository } from 'src/users/repositories/users.repository';
 import { MediaDeleteService } from 'src/media/services/media-delete.service';
 import { RateLimitService } from 'src/common/services/rate-limit.service';
 import { PROFILE_RATE_LIMITS } from '../constants/rate-limit.constants';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class DeleteProfileAvatarService {
@@ -14,6 +15,7 @@ export class DeleteProfileAvatarService {
     private readonly usersRepository: UsersRepository,
     private readonly mediaDeleteService: MediaDeleteService,
     private readonly rateLimitService: RateLimitService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async execute(userId: string): Promise<void> {
@@ -32,27 +34,31 @@ export class DeleteProfileAvatarService {
 
     const user = await this.usersService.ensureUserExists(userId);
 
-    if (!user.avatarPublicId) {
+    if (!user.avatarMediaId) {
       this.logger.warn(`User ${userId} has no avatar to delete`);
       throw new BadRequestException('AVATAR_NOT_SET');
     }
 
     try {
-      await this.mediaDeleteService.execute(user.avatarPublicId);
-      this.logger.log(`Avatar asset ${user.avatarPublicId} deleted`);
+      await this.prisma.$transaction(async (tx) => {
+        await this.mediaDeleteService.execute({
+          mediaId: user.avatarMediaId!,
+          tx,
+        });
+
+        await this.usersRepository.update(
+          { id: userId },
+          {
+            avatarMediaId: null,
+          },
+          tx,
+        );
+      });
+
+      this.logger.log(`Avatar deleted for user ${userId}`);
     } catch (error) {
       this.logger.error(`Failed deleting avatar for user ${userId}`, error);
       throw new BadRequestException('FAILED');
     }
-
-    await this.usersRepository.update(
-      { id: userId },
-      {
-        avatarUrl: null,
-        avatarPublicId: null,
-      },
-    );
-
-    this.logger.log(`Avatar references cleared for user ${userId}`);
   }
 }

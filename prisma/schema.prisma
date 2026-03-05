@@ -45,8 +45,21 @@ enum ParticipantRole {
 
 enum MessageContentType {
   TEXT
-  EMOJI
   IMAGE
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  AUDIO
+}
+
+enum MediaContext {
+  TEMP
+  AVATAR      // user profile picture
+  MESSAGE     // message attachment
+  CHAT_COVER  // group/chat cover image
+
 }
 
 enum NotificationType {
@@ -80,8 +93,7 @@ model User {
   username        String   @unique
   email           String   @unique
   password        String?
-  avatarUrl       String?
-  avatarPublicId  String?
+  avatarMediaId   String?
   role            UserRole @default(USER)
 
   emailVerifiedAt          DateTime?
@@ -113,9 +125,14 @@ model User {
   blocksReceived           Block[]    @relation("blocked")
   contactsOwned            Contact[]  @relation("OwnerContacts")
   contactsReceived         Contact[]  @relation("UserContacts")
+  messageReceipts          MessageReceipt[]
+  media                    Media[]         @relation("UserOwnedMedia")
+
+  avatarMedia              Media?          @relation("UserAvatarMedia", fields: [avatarMediaId], references: [id])
   settings                 PrivacySettings?
   notificationSettings     NotificationSettings?
   deletedAt                DateTime? 
+  @@index([name])
 }
 
 model AuthProvider {
@@ -168,8 +185,11 @@ model Log {
 model Chat {
   id            String      @id @default(cuid())
   type          ChatType    @default(PRIVATE)
+  
+  privateKey    String?     @unique
+
   title         String?
-  avatarUrl     String?
+  avatarMediaId String?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   lastMessageAt DateTime?
@@ -177,6 +197,8 @@ model Chat {
 
   participants  ChatParticipant[]
   messages      Message[]
+
+  avatarMedia   Media?      @relation("ChatAvatarMedia", fields: [avatarMediaId], references: [id])
 
   @@index([type])
 }
@@ -193,6 +215,10 @@ model ChatParticipant {
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
+  clearChatAt          DateTime?
+  deletedAt            DateTime? 
+
+
   chat                 Chat            @relation(fields: [chatId], references: [id], onDelete: Cascade)
   user                 User            @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -204,9 +230,9 @@ model Message {
   id            String             @id @default(cuid())
   chatId        String
   senderId      String
+  clientMessageId String?
   content       String
   contentType   MessageContentType @default(TEXT)
-  containsEmoji Boolean            @default(false)
   metadata      Json?
   createdAt     DateTime           @default(now())
   editedAt      DateTime?
@@ -215,21 +241,56 @@ model Message {
   chat          Chat               @relation(fields: [chatId], references: [id], onDelete: Cascade)
   sender        User               @relation(fields: [senderId], references: [id], onDelete: Cascade)
   reactions     MessageReaction[]
-  media         Media?
+  media         Media?             @relation("MessageMedia")
+  receipts      MessageReceipt[]
 
   @@index([chatId])
   @@index([senderId])
+  @@index([chatId, createdAt])
+  @@unique([senderId, chatId, clientMessageId])
+}
+
+model MessageReceipt {
+  id          String   @id @default(cuid())
+  messageId   String
+  userId      String
+  sentAt      DateTime @default(now())
+  deliveredAt DateTime?
+  seenAt      DateTime?
+
+  message     Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId])
+  @@index([messageId])
 }
 
 model Media {
-  id        String   @id @default(cuid())
-  messageId String   @unique
-  imageUrl  String
-  publicId  String
-  createdAt DateTime @default(now())
-  deletedAt DateTime?
+  id          String       @id @default(cuid())
+  ownerId     String
+  messageId   String?      @unique
+  type        MediaType
+  context     MediaContext
+  publicId    String       @unique
+  fileName    String?
+  width       Int?
+  height      Int?
+  size        Int?         // bytes
+  format      String?      // jpg, png, mp4...
+  flagged     Boolean      @default(false)
+  moderation  Json?
+  createdAt   DateTime     @default(now())
+  deletedAt   DateTime?
+  owner       User         @relation("UserOwnedMedia", fields: [ownerId], references: [id], onDelete: Cascade)
+  message     Message?     @relation("MessageMedia", fields: [messageId], references: [id], onDelete: Cascade)
 
-  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  usersWithAvatar  User[]  @relation("UserAvatarMedia")
+
+  chatsWithAvatar  Chat[]  @relation("ChatAvatarMedia")
+
+  @@index([ownerId])
+  @@index([type, context])
 }
 
 model MessageReaction {
@@ -242,16 +303,16 @@ model MessageReaction {
   message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([messageId, userId, emoji])
+  @@unique([messageId, userId])
   @@index([userId])
 }
 
 model PrivacySettings {
   id                   String          @id @default(cuid())
   userId               String          @unique
-  onlineVisibility     Boolean         @default(true)
-  lastSeenVisibility   Boolean         @default(true)
+  presenceVisibility   Boolean         @default(true)
   readReceiptsVisibility Boolean         @default(true)
+  readReceiptsVisibilityUpdatedAt DateTime?
   avatarVisibility     PrivacyLevel    @default(CONTACTS)
   allowDirectMessages  PrivacyLevel    @default(ALL)
   usernameSearch       PrivacyLevel    @default(ALL)

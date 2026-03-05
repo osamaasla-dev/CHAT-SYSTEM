@@ -4,7 +4,6 @@ import {
   Delete,
   Get,
   Patch,
-  Req,
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
@@ -16,10 +15,11 @@ import { ChangeProfileNameService } from './services/change-profile-name.service
 import { ChangeNameDto } from './dto/change-name.dto';
 import { ChangeProfileAvatarService } from './services/change-profile-avatar.service';
 import { DeleteProfileAvatarService } from './services/delete-profile-avatar.service';
-import type { FastifyRequest } from 'fastify';
 import type { ChangeAvatarResult } from './types/my-profile.types';
+import { ChangeAvatarDto } from './dto/change-avatar.dto';
 
 @Controller('profile')
+@UseGuards(JwtAuthGuard, JwtSessionGuard)
 export class ProfileController {
   constructor(
     private readonly getMyProfileService: GetMyProfileService,
@@ -29,13 +29,11 @@ export class ProfileController {
   ) {}
 
   @Get('me')
-  @UseGuards(JwtAuthGuard, JwtSessionGuard)
   async getMe(@CurrentUser() user: CurrentUserType) {
     return this.getMyProfileService.getByUserId(user.id);
   }
 
   @Patch('name/change')
-  @UseGuards(JwtAuthGuard, JwtSessionGuard)
   async changeName(
     @CurrentUser() user: CurrentUserType,
     @Body() body: ChangeNameDto,
@@ -44,20 +42,17 @@ export class ProfileController {
   }
 
   @Patch('avatar/change')
-  @UseGuards(JwtAuthGuard, JwtSessionGuard)
   async changeAvatar(
     @CurrentUser() user: CurrentUserType,
-    @Req() request: FastifyRequest,
+    @Body() body: ChangeAvatarDto,
   ): Promise<ChangeAvatarResult> {
-    const file = await request.file();
     return this.changeProfileAvatarService.execute({
       userId: user.id,
-      stream: file?.file,
+      avatarMediaId: body.avatarMediaId,
     });
   }
 
   @Delete('avatar/delete')
-  @UseGuards(JwtAuthGuard, JwtSessionGuard)
   async deleteAvatar(@CurrentUser() user: CurrentUserType): Promise<void> {
     await this.deleteProfileAvatarService.execute(user.id);
   }

@@ -44,4 +44,12 @@ export class UsersService {
     }
     return user;
   }
+
+  async updateLastSeenAt(
+    userId: string,
+    lastSeenAt: Date = new Date(),
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    await this.usersRepository.update({ id: userId }, { lastSeenAt }, tx);
+  }
 }

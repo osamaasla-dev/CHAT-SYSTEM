@@ -1,44 +1,54 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import {
-  v2 as cloudinary,
-  UploadApiErrorResponse,
-  UploadApiResponse,
-} from 'cloudinary';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { DeleteImageResult } from '../types/media.types';
-import {
-  ensureDestroyResponse,
-  getDestroyResultStatus,
-  initializeCloudinary,
-  toError,
-} from '../utils/cloudinary.helpers';
+import { MediaRepository } from '../repositories/media.repository';
+import { MediaAssetDeleteService } from './media-asset-delete.service';
 
 @Injectable()
 export class MediaDeleteService {
   private readonly logger = new Logger(MediaDeleteService.name);
 
-  constructor(private readonly configService: ConfigService) {
-    initializeCloudinary(this.configService);
-  }
+  constructor(
+    private readonly mediaRepository: MediaRepository,
+    private readonly mediaAssetDeleteService: MediaAssetDeleteService,
+  ) {}
 
-  async execute(publicId: string): Promise<DeleteImageResult> {
-    this.logger.log(`Deleting image ${publicId} started`);
-    try {
-      const response: UploadApiResponse | UploadApiErrorResponse =
-        ensureDestroyResponse(
-          await cloudinary.uploader.destroy(publicId, {
-            resource_type: 'image',
-          }),
-        );
+  /**
+   * Deletes media by mediaId: performs a soft delete in the DB and
+   * removes the underlying Cloudinary asset (if present).
+   * Can participate in an existing Prisma transaction via the optional tx.
+   */
+  async execute(params: {
+    mediaId: string;
+    tx?: Prisma.TransactionClient;
+  }): Promise<DeleteImageResult> {
+    const { mediaId, tx } = params;
 
-      return {
-        publicId,
-        result: getDestroyResultStatus(response),
-      };
-    } catch (error) {
-      const reason = toError(error, 'Cloudinary delete failed');
-      this.logger.error('Cloudinary delete failed', reason);
-      throw reason;
+    this.logger.log(`Deleting media ${mediaId} started`);
+
+    const media = await this.mediaRepository.findById(mediaId, tx);
+
+    if (!media) {
+      this.logger.warn(`Media not found: mediaId=${mediaId}`);
+      throw new NotFoundException('MEDIA_NOT_FOUND');
     }
+
+    const publicId = media.publicId;
+
+    // Soft delete in DB (within transaction if provided).
+    await this.mediaRepository.update(
+      { id: media.id },
+      { deletedAt: new Date() },
+      tx,
+    );
+
+    // If there is no Cloudinary asset, we are done.
+    if (!publicId) {
+      return { publicId: '', result: 'not_found' };
+    }
+
+    this.logger.log(`Deleting image ${publicId} from Cloudinary started`);
+
+    return this.mediaAssetDeleteService.deleteByPublicId(publicId);
   }
 }

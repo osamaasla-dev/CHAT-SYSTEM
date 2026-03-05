@@ -1,0 +1,1 @@
+export declare const CLOUDINARY_PROVIDER = "CLOUDINARY_PROVIDER";

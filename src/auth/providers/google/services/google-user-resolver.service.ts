@@ -1,12 +1,13 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
-import { AuthProviderRepository } from 'src/auth/providers/google/repository/auth-provider.repository';
 import { UsersService } from 'src/users/users.service';
-import { AuthProviderType, Prisma, User, UserStatus } from '@prisma/client';
+import { AuthProviderType, Prisma, User } from '@prisma/client';
 import type { GoogleUserInfo } from 'src/auth/providers/google/types/google.types';
 import { UserAuthEmailService } from 'src/users/features/credentials/user-auth-email.service';
 import { UserAuthAccountService } from 'src/users/features/credentials/user-auth-account.service';
-import { PrivacyService } from 'src/settings/features/privacy/privacy.service';
-import { NotificationsSettingsService } from 'src/settings/features/notifications/notifications-settings.service';
+import { GoogleUserStatusService } from './google-user-status.service';
+import { GoogleProviderRecordService } from './google-provider-record.service';
+import { GoogleUserCreationService } from './google-user-creation.service';
+import { AuthProviderRepository } from '../repository/auth-provider.repository';
 
 @Injectable()
 export class GoogleUserResolverService {
@@ -17,8 +18,9 @@ export class GoogleUserResolverService {
     private readonly usersService: UsersService,
     private readonly userAuthEmailService: UserAuthEmailService,
     private readonly userAuthAccountService: UserAuthAccountService,
-    private readonly privacyService: PrivacyService,
-    private readonly notificationsSettingsService: NotificationsSettingsService,
+    private readonly googleUserStatusService: GoogleUserStatusService,
+    private readonly googleProviderRecordService: GoogleProviderRecordService,
+    private readonly googleUserCreationService: GoogleUserCreationService,
   ) {}
 
   async resolveUser(
@@ -46,9 +48,13 @@ export class GoogleUserResolverService {
         throw new UnauthorizedException('Linked account not found');
       }
 
-      this.ensureUserActive(linkedUser);
-      const ensuredUser = await this.ensureUserVerified(linkedUser, tx);
-      await this.touchProviderRecord(profile, tx);
+      this.googleUserStatusService.ensureUserActive(linkedUser);
+      const ensuredUser = await this.googleUserStatusService.ensureUserVerified(
+        linkedUser,
+        tx,
+      );
+      await this.googleProviderRecordService.touchProviderRecord(profile, tx);
+      await this.userAuthAccountService.updateLastLoginAt(ensuredUser.id);
       return ensuredUser;
     }
 
@@ -59,105 +65,32 @@ export class GoogleUserResolverService {
     );
 
     if (existingUser) {
-      this.ensureUserActive(existingUser);
-      const ensuredUser = await this.ensureUserVerified(existingUser, tx);
-      await this.createProviderRecord(ensuredUser.id, profile, tx);
+      this.googleUserStatusService.ensureUserActive(existingUser);
+      const ensuredUser = await this.googleUserStatusService.ensureUserVerified(
+        existingUser,
+        tx,
+      );
+      await this.googleProviderRecordService.createProviderRecord(
+        ensuredUser.id,
+        profile,
+        tx,
+      );
+      await this.userAuthAccountService.updateLastLoginAt(ensuredUser.id);
       return ensuredUser;
     }
 
     this.logger.log('no user found by email, creating new user');
-    const newUser = await this.createUserFromGoogleProfile(profile, tx);
-    await this.privacyService.ensureSettingsForUser(newUser.id, tx);
-    await this.notificationsSettingsService.ensureSettingsForUser(
+    const newUser =
+      await this.googleUserCreationService.createUserFromGoogleProfile(
+        profile,
+        tx,
+      );
+    await this.googleProviderRecordService.createProviderRecord(
       newUser.id,
+      profile,
       tx,
     );
-    await this.createProviderRecord(newUser.id, profile, tx);
+    await this.userAuthAccountService.updateLastLoginAt(newUser.id);
     return newUser;
-  }
-
-  private ensureUserActive(user: User) {
-    if (user.status === UserStatus.BANNED) {
-      this.logger.warn('Account is banned');
-      throw new UnauthorizedException('Account is banned');
-    }
-  }
-
-  private async ensureUserVerified(
-    user: User,
-    tx: Prisma.TransactionClient,
-  ): Promise<User> {
-    if (!user.emailVerifiedAt || user.status === UserStatus.PENDING) {
-      this.logger.log('mark email verified for user');
-      return this.userAuthEmailService.markEmailVerified(user.id, tx);
-    }
-
-    return user;
-  }
-
-  private async touchProviderRecord(
-    profile: GoogleUserInfo,
-    tx: Prisma.TransactionClient,
-  ) {
-    this.logger.log('update google provider timestamp');
-    await this.authProviderRepository.update(
-      {
-        provider_providerId: {
-          provider: AuthProviderType.GOOGLE,
-          providerId: profile.sub,
-        },
-      },
-      {
-        updatedAt: new Date(),
-      },
-      tx,
-    );
-  }
-
-  private async createProviderRecord(
-    userId: string,
-    profile: GoogleUserInfo,
-    tx: Prisma.TransactionClient,
-  ) {
-    this.logger.log('create google provider record');
-    await this.authProviderRepository.create(
-      {
-        provider: AuthProviderType.GOOGLE,
-        providerId: profile.sub,
-        userId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      },
-      tx,
-    );
-  }
-
-  private async createUserFromGoogleProfile(
-    profile: GoogleUserInfo,
-    tx: Prisma.TransactionClient,
-  ): Promise<User> {
-    const name =
-      profile.name ||
-      [profile.given_name, profile.family_name].filter(Boolean).join(' ') ||
-      'Google User';
-
-    const username =
-      await this.userAuthAccountService.generateUniqueUsername(name);
-
-    return this.userAuthAccountService.createUser(
-      {
-        name,
-        username,
-        email: profile.email,
-        password: null,
-        status: UserStatus.ACTIVE,
-        emailVerifiedAt: new Date(),
-        emailVerificationToken: null,
-        emailVerificationExpiresAt: null,
-        avatarUrl: profile.picture ?? null,
-        avatarPublicId: null,
-      },
-      tx,
-    );
   }
 }

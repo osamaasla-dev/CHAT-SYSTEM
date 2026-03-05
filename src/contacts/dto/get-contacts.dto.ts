@@ -11,4 +11,8 @@ export class GetContactsDto {
   @IsOptional()
   @IsString()
   cursor?: string;
+
+  @IsOptional()
+  @IsString()
+  search?: string;
 }

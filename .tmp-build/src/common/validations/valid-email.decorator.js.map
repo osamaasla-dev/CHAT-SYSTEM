@@ -1,0 +1,1 @@
+{"version":3,"file":"valid-email.decorator.js","sourceRoot":"","sources":["../../../../src/common/validations/valid-email.decorator.ts"],"names":[],"mappings":";;AAGA,gCAKC;AARD,2CAAiD;AACjD,qDAAsD;AAEtD,SAAgB,UAAU;IACxB,OAAO,IAAA,wBAAe,EACpB,IAAA,4BAAU,EAAC,EAAE,OAAO,EAAE,uBAAuB,EAAE,CAAC,EAChD,IAAA,yBAAO,EAAC,EAAE,EAAE,EAAE,OAAO,EAAE,6BAA6B,EAAE,CAAC,CACxD,CAAC;AACJ,CAAC"}

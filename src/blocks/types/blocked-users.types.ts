@@ -11,7 +11,7 @@ export interface BlockedUserItem {
   blockedUserId: string;
   name: string;
   username: string;
-  avatarUrl: string | null;
+  avatarUrl: null;
   status: UserStatus;
   blockedAt: Date;
 }
