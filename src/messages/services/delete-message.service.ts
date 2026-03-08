@@ -1,12 +1,12 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { ChatAccessService } from 'src/chats/services/chat-access.service';
+import { ChatAccessService } from 'src/chats/services/shared/chat-access.service';
 import { RateLimitService } from 'src/common/services/rate-limit.service';
 import { MESSAGE_DELETE_WINDOW_MS } from '../constants/message.constants';
 import { MESSAGE_RATE_LIMITS } from '../constants/rate-limit.constants';
 import { MessageRepository } from '../repositories/message.repository';
 import type { DeleteMessageResult } from '../types/delete-message.types';
 import type { MessageDeletedRealtimeUpdate } from '../types/message-realtime.types';
-import { MessageRealtimeEventsService } from './message-realtime-events.service';
+import { MessageRealtimeEventsService } from './shared/message-realtime-events.service';
 
 @Injectable()
 export class DeleteMessageService {

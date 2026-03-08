@@ -31,4 +31,21 @@ export class PrivacySettingsRepository {
   ): Promise<PrivacySettings | null> {
     return this.getClient(tx).privacySettings.findUnique({ where: { userId } });
   }
+
+  findManyByUserIds(
+    userIds: string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<PrivacySettings[]> {
+    if (userIds.length === 0) {
+      return Promise.resolve([]);
+    }
+
+    return this.getClient(tx).privacySettings.findMany({
+      where: {
+        userId: {
+          in: userIds,
+        },
+      },
+    });
+  }
 }

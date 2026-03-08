@@ -33,4 +33,25 @@ export class NotificationsSettingsRepository {
       where: { userId },
     });
   }
+
+  findByUserIds(
+    userIds: string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<Pick<NotificationSettings, 'userId' | 'messageNotifications'>[]> {
+    if (userIds.length === 0) {
+      return Promise.resolve([]);
+    }
+
+    return this.getClient(tx).notificationSettings.findMany({
+      where: {
+        userId: {
+          in: userIds,
+        },
+      },
+      select: {
+        userId: true,
+        messageNotifications: true,
+      },
+    });
+  }
 }

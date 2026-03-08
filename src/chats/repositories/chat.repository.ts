@@ -1,9 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, ChatType } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import type { PrivateChatWithOtherParticipant } from '../types/chat.types';
+import type {
+  PrivateChatListRow,
+  PrivateChatWithOtherParticipant,
+} from '../types/chat.types';
 
 // Private chat with the other participant's basic public profile
+
+export interface ChatListCursorAnchor {
+  id: string;
+  createdAt: Date;
+  lastMessageAt: Date | null;
+}
 
 @Injectable()
 export class ChatRepository {
@@ -131,6 +140,209 @@ export class ChatRepository {
     });
   }
 
+  findPrivateChatsForUserPaginated(
+    params: {
+      userId: string;
+      limit: number;
+      cursorAnchor?: ChatListCursorAnchor;
+      search?: string;
+      unreadOnly?: boolean;
+    },
+    tx?: Prisma.TransactionClient,
+  ): Promise<PrivateChatListRow[]> {
+    const { userId, limit, cursorAnchor, search, unreadOnly } = params;
+    const normalizedSearch = search?.trim();
+
+    const andFilters: Prisma.ChatWhereInput[] = [
+      {
+        participants: {
+          some: {
+            userId,
+            deletedAt: null,
+            ...(unreadOnly
+              ? {
+                  unreadCount: {
+                    gt: 0,
+                  },
+                }
+              : {}),
+          },
+        },
+      },
+      {
+        participants: {
+          some: {
+            userId: {
+              not: userId,
+            },
+            ...(normalizedSearch
+              ? {
+                  user: {
+                    OR: [
+                      {
+                        name: {
+                          contains: normalizedSearch,
+                        },
+                      },
+                      {
+                        username: {
+                          contains: normalizedSearch,
+                        },
+                      },
+                    ],
+                  },
+                }
+              : {}),
+          },
+        },
+      },
+    ];
+
+    if (cursorAnchor) {
+      andFilters.push(this.buildChatListCursorFilter(cursorAnchor));
+    }
+
+    const where: Prisma.ChatWhereInput = {
+      type: ChatType.PRIVATE,
+      AND: andFilters,
+    };
+
+    return this.getClient(tx).chat.findMany({
+      where,
+      orderBy: [
+        { lastMessageAt: 'desc' },
+        { createdAt: 'desc' },
+        { id: 'desc' },
+      ],
+      take: limit + 1,
+      include: {
+        participants: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                username: true,
+                avatarMedia: {
+                  select: {
+                    publicId: true,
+                  },
+                },
+                settings: {
+                  select: {
+                    avatarVisibility: true,
+                  },
+                },
+                contactsOwned: {
+                  where: {
+                    contactId: userId,
+                  },
+                  select: {
+                    id: true,
+                  },
+                },
+                status: true,
+                blocksReceived: {
+                  where: {
+                    blockerId: userId,
+                  },
+                  select: {
+                    id: true,
+                  },
+                },
+                blocksInitiated: {
+                  where: {
+                    blockedId: userId,
+                  },
+                  select: {
+                    id: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  findPrivateChatListCursorAnchorForUser(
+    params: {
+      chatId: string;
+      userId: string;
+    },
+    tx?: Prisma.TransactionClient,
+  ): Promise<ChatListCursorAnchor | null> {
+    const { chatId, userId } = params;
+
+    return this.getClient(tx).chat.findFirst({
+      where: {
+        id: chatId,
+        type: ChatType.PRIVATE,
+        participants: {
+          some: {
+            userId,
+            deletedAt: null,
+          },
+        },
+      },
+      select: {
+        id: true,
+        createdAt: true,
+        lastMessageAt: true,
+      },
+    });
+  }
+
+  private buildChatListCursorFilter(
+    anchor: ChatListCursorAnchor,
+  ): Prisma.ChatWhereInput {
+    const createdAtFilter: Prisma.DateTimeFilter = {
+      lt: anchor.createdAt,
+    };
+    const idFilter: Prisma.StringFilter = {
+      lt: anchor.id,
+    };
+
+    if (anchor.lastMessageAt === null) {
+      return {
+        OR: [
+          {
+            lastMessageAt: null,
+            createdAt: createdAtFilter,
+          },
+          {
+            lastMessageAt: null,
+            createdAt: anchor.createdAt,
+            id: idFilter,
+          },
+        ],
+      };
+    }
+
+    return {
+      OR: [
+        {
+          lastMessageAt: {
+            lt: anchor.lastMessageAt,
+          },
+        },
+        {
+          lastMessageAt: anchor.lastMessageAt,
+          createdAt: createdAtFilter,
+        },
+        {
+          lastMessageAt: anchor.lastMessageAt,
+          createdAt: anchor.createdAt,
+          id: idFilter,
+        },
+        {
+          lastMessageAt: null,
+        },
+      ],
+    };
+  }
+
   findByIdWithParticipants(
     chatId: string,
     tx?: Prisma.TransactionClient,
@@ -176,6 +388,31 @@ export class ChatRepository {
             deletedAt: null,
           },
         },
+      },
+    });
+  }
+
+  findByIdWithAllParticipantsForUser(
+    chatId: string,
+    userId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<Prisma.ChatGetPayload<{
+    include: {
+      participants: true;
+    };
+  }> | null> {
+    return this.getClient(tx).chat.findFirst({
+      where: {
+        id: chatId,
+        participants: {
+          some: {
+            userId,
+            deletedAt: null,
+          },
+        },
+      },
+      include: {
+        participants: true,
       },
     });
   }

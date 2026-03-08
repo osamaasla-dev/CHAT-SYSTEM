@@ -15,17 +15,17 @@ import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import type { CurrentUserType } from 'src/auth/types/auth.types';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { GetChatMessagesDto } from './dto/get-chat-messages.dto';
-import { CreateMessageService } from './services/create-message.service';
+import { CreateMessageService } from './services/create-message/create-message.service';
 import { DeleteMessageService } from './services/delete-message.service';
-import { GetChatMessagesService } from './services/get-chat-messages.service';
-import { MarkMessagesSeenService } from './services/mark-messages-seen.service';
-import { MessageRealtimeEventsService } from './services/message-realtime-events.service';
+import { GetChatMessagesService } from './services/get-chat-messages/get-chat-messages.service';
+import { MarkMessagesSeenService } from './services/mark-messages-seen/mark-messages-seen.service';
+import { MessageRealtimeEventsService } from './services/shared/message-realtime-events.service';
 import { UpdateMessageDto } from './dto/update-message.dto';
 import { EditMessageService } from './services/edit-message.service';
 import { ToggleMessageReactionDto } from './dto/toggle-message-reaction.dto';
-import { ToggleMessageReactionService } from './services/toggle-message-reaction.service';
+import { ToggleMessageReactionService } from './services/reactions/toggle-message-reaction.service';
 import { GetMessageReactionsDto } from './dto/get-message-reactions.dto';
-import { GetMessageReactionsService } from './services/get-message-reactions.service';
+import { GetMessageReactionsService } from './services/reactions/get-message-reactions.service';
 
 @Controller('messages')
 @UseGuards(JwtAuthGuard, JwtSessionGuard)

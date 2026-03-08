@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { MessageReceipt, Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
+import type { ChatListMessageFilter } from './message.repository';
 
 export type PendingSeenReceiptRow = {
   messageId: string;
@@ -12,6 +13,11 @@ export type PendingDeliveryReceiptRow = {
     chatId: string;
     senderId: string;
   };
+};
+
+export type ChatUnreadCountRow = {
+  chatId: string;
+  unreadCount: number | bigint;
 };
 
 @Injectable()
@@ -154,5 +160,69 @@ export class MessageReceiptRepository {
         deliveredAt,
       },
     });
+  }
+
+  countUnreadIncomingInChatForUser(
+    chatId: string,
+    userId: string,
+    clearChatAt?: Date,
+    tx?: Prisma.TransactionClient,
+  ): Promise<number> {
+    return this.getClient(tx).messageReceipt.count({
+      where: {
+        userId,
+        seenAt: null,
+        message: {
+          chatId,
+          deletedAt: null,
+          senderId: {
+            not: userId,
+          },
+          ...(clearChatAt
+            ? {
+                createdAt: {
+                  gt: clearChatAt,
+                },
+              }
+            : {}),
+        },
+      },
+    });
+  }
+
+  countUnreadIncomingInChatsForUser(
+    chatFilters: ChatListMessageFilter[],
+    userId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<ChatUnreadCountRow[]> {
+    if (chatFilters.length === 0) {
+      return Promise.resolve([]);
+    }
+
+    const values = Prisma.join(
+      chatFilters.map(
+        (item) => Prisma.sql`(${item.chatId}, ${item.clearChatAt})`,
+      ),
+    );
+
+    return this.getClient(tx).$queryRaw<ChatUnreadCountRow[]>(Prisma.sql`
+      WITH chat_filters(chatId, clearChatAt) AS (
+        VALUES ${values}
+      )
+      SELECT
+        m.chatId AS chatId,
+        COUNT(mr.messageId) AS unreadCount
+      FROM "MessageReceipt" AS mr
+      INNER JOIN "Message" AS m
+        ON m.id = mr.messageId
+      INNER JOIN chat_filters AS cf
+        ON cf.chatId = m.chatId
+      WHERE mr.userId = ${userId}
+        AND mr.seenAt IS NULL
+        AND m.deletedAt IS NULL
+        AND m.senderId <> ${userId}
+        AND (cf.clearChatAt IS NULL OR m.createdAt > cf.clearChatAt)
+      GROUP BY m.chatId
+    `);
   }
 }

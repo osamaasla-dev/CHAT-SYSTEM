@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { ChatParticipantRepository } from '../repositories/chat-participant.repository';
 import { RateLimitService } from 'src/common/services/rate-limit.service';
 import { CHAT_RATE_LIMITS } from '../constants/rate-limit.constants';
@@ -65,7 +71,7 @@ export class UpdateChatNotificationsService {
     });
 
     try {
-      const participant = await this.chatParticipantRepository.update(
+      await this.chatParticipantRepository.update(
         {
           chatId_userId: {
             chatId,
@@ -78,17 +84,24 @@ export class UpdateChatNotificationsService {
         },
       );
 
-      if (!participant) {
-        this.logger.warn(
-          `UpdateMuteChatNotificationsService: participant not found for chat ${chatId} and user ${userId}`,
-        );
-        throw new BadRequestException('CHAT_NOT_FOUND');
-      }
-
       this.logger.log(
         `${mute ? 'Muting' : 'Unmuting'} chat notifications for chat ${chatId} and user ${userId} success`,
       );
     } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        this.logger.warn(
+          `UpdateMuteChatNotificationsService: participant not found for chat ${chatId} and user ${userId}`,
+        );
+        throw new NotFoundException('CHAT_NOT_FOUND');
+      }
+
       this.logger.error(
         `Failed to update mute state for chat ${chatId} and user ${userId}`,
         error,

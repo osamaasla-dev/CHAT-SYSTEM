@@ -5,6 +5,7 @@ import type {
   MessageRealtimeTarget,
   MessageTickState,
 } from './message-realtime.types';
+import type { NotificationRealtimeTarget } from 'src/notifications/types/notification.types';
 
 export type RecipientContext = {
   isOnline: boolean;
@@ -43,6 +44,7 @@ export type BuildMessageListItemInput = {
 export type CreateMessageResult = {
   message: MessageListItem;
   realtimeTargets: MessageRealtimeTarget[];
+  notificationTargets: NotificationRealtimeTarget[];
   chatId: string;
   senderId: string;
 };

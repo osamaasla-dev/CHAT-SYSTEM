@@ -22,6 +22,7 @@ import { WebsocketModule } from './websocket/websocket.module';
 import { PresenceModule } from './presence/presence.module';
 import { ChatsModule } from './chats/chats.module';
 import { MessagesModule } from './messages/messages.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { MessagesModule } from './messages/messages.module';
     PresenceModule,
     ChatsModule,
     MessagesModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [

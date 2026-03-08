@@ -17,4 +17,67 @@ export class ChatParticipantRepository {
   ): Promise<ChatParticipant> {
     return this.getClient(tx).chatParticipant.update({ where, data });
   }
+
+  updateMany(
+    where: Prisma.ChatParticipantWhereInput,
+    data: Prisma.ChatParticipantUpdateManyMutationInput,
+    tx?: Prisma.TransactionClient,
+  ): Promise<Prisma.BatchPayload> {
+    return this.getClient(tx).chatParticipant.updateMany({
+      where,
+      data,
+    });
+  }
+
+  restoreDeletedParticipants(
+    chatId: string,
+    userIds: string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<Prisma.BatchPayload> {
+    if (userIds.length === 0) {
+      return Promise.resolve({ count: 0 });
+    }
+
+    return this.updateMany(
+      {
+        chatId,
+        userId: {
+          in: userIds,
+        },
+        deletedAt: {
+          not: null,
+        },
+      },
+      {
+        deletedAt: null,
+      },
+      tx,
+    );
+  }
+
+  incrementUnreadCountForUsers(
+    chatId: string,
+    userIds: string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<Prisma.BatchPayload> {
+    if (userIds.length === 0) {
+      return Promise.resolve({ count: 0 });
+    }
+
+    return this.updateMany(
+      {
+        chatId,
+        userId: {
+          in: userIds,
+        },
+        deletedAt: null,
+      },
+      {
+        unreadCount: {
+          increment: 1,
+        },
+      },
+      tx,
+    );
+  }
 }

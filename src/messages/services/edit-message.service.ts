@@ -1,14 +1,14 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { type Prisma } from '@prisma/client';
 import { BlocksService } from 'src/blocks/blocks.service';
-import { ChatAccessService } from 'src/chats/services/chat-access.service';
+import { ChatAccessService } from 'src/chats/services/shared/chat-access.service';
 import { RateLimitService } from 'src/common/services/rate-limit.service';
 import { MESSAGE_RATE_LIMITS } from '../constants/rate-limit.constants';
 import { MESSAGE_EDIT_WINDOW_MS } from '../constants/message.constants';
 import { MessageRepository } from '../repositories/message.repository';
 import type { EditMessageResult } from '../types/edit-message.types';
 import type { MessageEditedRealtimeUpdate } from '../types/message-realtime.types';
-import { MessageRealtimeEventsService } from './message-realtime-events.service';
+import { MessageRealtimeEventsService } from './shared/message-realtime-events.service';
 
 type ChatWithParticipants = Awaited<
   ReturnType<ChatAccessService['getChatWithParticipants']>

@@ -5,6 +5,7 @@ export type MarkMessagesSeenTransactionResult = {
   updatedCount: number;
   messageIds: string[];
   senderGroups: Map<string, MessageSummaryRow[]>;
+  notificationsMarkedAsReadCount: number;
 };
 
 export type MarkMessagesSeenResult = {
