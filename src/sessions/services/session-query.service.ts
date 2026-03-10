@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import type { Session } from '@prisma/client';
 import { SessionRepository } from '../repositories/session.repository';
 
@@ -7,8 +7,13 @@ export class SessionQueryService {
   constructor(private readonly sessionRepository: SessionRepository) {}
 
   async getSessionsForUser(userId: string) {
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
+    }
+
     const sessions = await this.sessionRepository.findMany({
-      where: { userId },
+      where: { userId: normalizedUserId },
       orderBy: { expiresAt: 'desc' },
     });
 
@@ -22,7 +27,7 @@ export class SessionQueryService {
         userAgent,
       }: Session) => ({
         id,
-        userId,
+        userId: normalizedUserId,
         expiresAt,
         revokedAt,
         refreshVersion,

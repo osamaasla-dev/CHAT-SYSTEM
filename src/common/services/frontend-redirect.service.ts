@@ -10,14 +10,22 @@ export class FrontendRedirectService {
     baseUrl: string | undefined,
     status?: string,
   ) {
-    if (!baseUrl || response.sent) {
+    const normalizedBaseUrl = baseUrl?.trim();
+    if (!normalizedBaseUrl || response.sent) {
       return;
     }
 
     try {
-      const target = new URL(baseUrl);
+      const target = new URL(normalizedBaseUrl);
+      if (!['http:', 'https:'].includes(target.protocol)) {
+        this.logger.warn(
+          `Invalid FRONTEND_REDIRECT_URL protocol, skipping redirect: ${target.protocol}`,
+        );
+        return;
+      }
+
       if (status) {
-        target.searchParams.set('status', status);
+        target.searchParams.set('status', status.trim().slice(0, 100));
       }
       const targetUrl = target.toString();
       const escapedUrl = targetUrl.replace(/"/g, '&quot;');
@@ -54,10 +62,13 @@ export class FrontendRedirectService {
         .header('Cache-Control', 'no-store')
         .type('text/html')
         .send(html);
-      this.logger.log('redirected to frontend via HTML bridge', targetUrl);
+      this.logger.log(`Redirected to frontend via HTML bridge: ${targetUrl}`);
     } catch (error) {
-      const err = error instanceof Error ? error : new Error(String(error));
-      this.logger.warn('Invalid FRONTEND_REDIRECT_URL, skipping redirect', err);
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
+      this.logger.warn(
+        `Invalid FRONTEND_REDIRECT_URL, skipping redirect: ${errorMessage}`,
+      );
     }
   }
 }

@@ -27,13 +27,17 @@ export class GoogleInitService {
 
   async execute(): Promise<GoogleLoginResponse> {
     try {
-      const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
+      const clientId = this.configService
+        .get<string>('GOOGLE_CLIENT_ID')
+        ?.trim();
       if (!clientId) {
         this.logger.error('Google client ID is not configured');
         throw new BadRequestException('FAILED');
       }
 
-      const redirectUri = this.configService.get<string>('GOOGLE_REDIRECT_URI');
+      const redirectUri = this.configService
+        .get<string>('GOOGLE_REDIRECT_URI')
+        ?.trim();
 
       if (!redirectUri) {
         this.logger.error('Google redirect URI is not configured');
@@ -63,7 +67,9 @@ export class GoogleInitService {
         authorizationUrl: `${GOOGLE_OAUTH_URL}?${searchParams.toString()}`,
       };
     } catch (error) {
-      this.logger.error('Google init failed', error);
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
+      this.logger.error(`Google init failed: ${errorMessage}`);
       throw new BadRequestException('FAILED');
     }
   }

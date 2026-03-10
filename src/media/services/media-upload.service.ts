@@ -19,22 +19,32 @@ export class MediaUploadService {
       this.logger.warn('File is required');
       throw new BadRequestException('File is required');
     }
+
+    const normalizedFolder = params.folder?.trim();
+
     const options: UploadApiOptions = {
-      folder: params.folder,
+      folder: normalizedFolder,
       resource_type: 'image',
       type: 'authenticated',
     };
 
     return new Promise<UploadImageResult>((resolve, reject) => {
+      let settled = false;
       const uploadStream = cloudinary.uploader.upload_stream(
         options,
         (error, result) => {
+          if (settled) {
+            return;
+          }
+
           if (error || !result) {
+            settled = true;
             const reason = toError(error, 'Cloudinary upload failed');
-            this.logger.error('Cloudinary upload failed', reason);
+            this.logger.error(`Cloudinary upload failed: ${reason.message}`);
             return reject(reason);
           }
 
+          settled = true;
           resolve({
             publicId: result.public_id,
             url: result.secure_url ?? result.url ?? '',
@@ -43,6 +53,11 @@ export class MediaUploadService {
       );
 
       params.stream?.on('error', (error: unknown) => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
         const reason = toError(error, 'Failed to stream file to Cloudinary');
         uploadStream.destroy(reason);
         reject(reason);

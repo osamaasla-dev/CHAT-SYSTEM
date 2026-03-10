@@ -18,39 +18,48 @@ export class CancelDeleteAccountService {
   ) {}
 
   async execute(userId: string): Promise<void> {
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
+    }
+
     const { keyPrefix, limit, windowSeconds } =
       ACCOUNT_RATE_LIMITS.cancelDelete;
 
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: userId,
+      identifier: normalizedUserId,
       limit,
       windowSeconds,
-      logContext: `account:delete:cancel userId=${userId}`,
+      logContext: `account:delete:cancel userId=${normalizedUserId}`,
     });
 
-    this.logger.log(`Cancelling account deletion for user ${userId} started`);
+    this.logger.log(
+      `Cancelling account deletion for user ${normalizedUserId} started`,
+    );
 
-    const user = await this.usersService.ensureUserExists(userId);
+    const user = await this.usersService.ensureUserExists(normalizedUserId);
 
     if (!user.deletedAt) {
-      this.logger.warn(`User ${userId} does not have deletion scheduled`);
+      this.logger.warn(
+        `User ${normalizedUserId} does not have deletion scheduled`,
+      );
       throw new BadRequestException('NOT_SCHEDULED_FOR_DELETION');
     }
 
     await this.usersRepository.update(
-      { id: userId },
+      { id: normalizedUserId },
       {
         status: UserStatus.ACTIVE,
         deletedAt: null,
       },
     );
 
-    this.logger.log(`Deletion schedule cancelled for user ${userId}`);
+    this.logger.log(`Deletion schedule cancelled for user ${normalizedUserId}`);
 
     await this.loggingService.logEvent({
       type: 'ACCOUNT_DELETE_CANCELLED',
-      userId,
+      userId: normalizedUserId,
       level: LogLevel.INFO,
     });
   }

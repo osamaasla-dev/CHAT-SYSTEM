@@ -13,40 +13,49 @@ export class DeleteContactService {
   ) {}
 
   async execute(ownerId: string, contactId: string): Promise<void> {
-    if (ownerId === contactId) {
+    const normalizedOwnerId = ownerId.trim();
+    const normalizedContactId = contactId.trim();
+
+    if (!normalizedOwnerId || !normalizedContactId) {
+      throw new BadRequestException('INVALID_CONTACT_OPERATION');
+    }
+
+    if (normalizedOwnerId === normalizedContactId) {
       this.logger.warn('Invalid contact delete: ownerId equals contactId');
-      throw new BadRequestException('Invalid contact operation');
+      throw new BadRequestException('INVALID_CONTACT_OPERATION');
     }
 
     const { keyPrefix, limit, windowSeconds } =
-      CONTACTS_RATE_LIMITS.createContact;
+      CONTACTS_RATE_LIMITS.deleteContact;
 
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: ownerId,
+      identifier: normalizedOwnerId,
       limit,
       windowSeconds,
-      logContext: `contacts:delete ownerId=${ownerId} contactId=${contactId}`,
+      logContext: `contacts:delete ownerId=${normalizedOwnerId} contactId=${normalizedContactId}`,
     });
 
     this.logger.log(
-      `Attempting to delete contact: ownerId=${ownerId}, contactId=${contactId} started`,
+      `Attempting to delete contact: ownerId=${normalizedOwnerId}, contactId=${normalizedContactId} started`,
     );
 
     try {
-      await this.contactRepository.delete({
-        ownerId_contactId: { ownerId, contactId },
-      });
+      await this.contactRepository.deleteByPair(
+        normalizedOwnerId,
+        normalizedContactId,
+      );
     } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
       this.logger.error(
-        `Failed to delete contact: ownerId=${ownerId}, contactId=${contactId}`,
-        error,
+        `Failed to delete contact: ownerId=${normalizedOwnerId}, contactId=${normalizedContactId}: ${errorMessage}`,
       );
       throw new BadRequestException('FAILED');
     }
 
     this.logger.log(
-      `Contact deleted successfully: ownerId=${ownerId}, contactId=${contactId}`,
+      `Contact deleted successfully: ownerId=${normalizedOwnerId}, contactId=${normalizedContactId}`,
     );
   }
 }

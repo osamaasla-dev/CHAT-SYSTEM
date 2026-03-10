@@ -8,8 +8,12 @@ export class RedisService {
   private readonly redis: Redis;
 
   constructor(private readonly configService: ConfigService) {
-    const url = this.configService.get<string>('UPSTASH_REDIS_REST_URL');
-    const token = this.configService.get<string>('UPSTASH_REDIS_REST_TOKEN');
+    const url = this.configService
+      .get<string>('UPSTASH_REDIS_REST_URL')
+      ?.trim();
+    const token = this.configService
+      .get<string>('UPSTASH_REDIS_REST_TOKEN')
+      ?.trim();
 
     if (!url) {
       throw new Error('UPSTASH_REDIS_REST_URL is not configured');
@@ -23,17 +27,19 @@ export class RedisService {
   }
 
   async set<T>(key: string, value: T, ttlSeconds?: number): Promise<void> {
+    const normalizedKey = this.normalizeKey(key);
     const serialized = JSON.stringify(value);
     const options =
       ttlSeconds && ttlSeconds > 0 ? { ex: ttlSeconds } : undefined;
 
-    await this.redis.set(key, serialized, options);
+    await this.redis.set(normalizedKey, serialized, options);
   }
 
   async get<T>(key: string): Promise<T | null> {
+    const normalizedKey = this.normalizeKey(key);
     const result = await this.redis.get<
       string | Record<string, unknown> | null
-    >(key);
+    >(normalizedKey);
 
     if (result === null || result === undefined) {
       return null;
@@ -46,44 +52,58 @@ export class RedisService {
     try {
       return JSON.parse(result) as T;
     } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
       this.logger.warn(
-        `Failed to parse cached value for key ${key}, returning raw string`,
-        error as Error,
+        `Failed to parse cached value for key ${normalizedKey}, returning raw string: ${errorMessage}`,
       );
       return result as unknown as T;
     }
   }
 
   async delete(key: string): Promise<number> {
-    return (await this.redis.del(key)) ?? 0;
+    const normalizedKey = this.normalizeKey(key);
+    return (await this.redis.del(normalizedKey)) ?? 0;
   }
 
   async sAdd(key: string, ...members: string[]): Promise<number> {
-    if (members.length === 0) return 0;
-    return this.redis.sadd(key, members);
+    const normalizedKey = this.normalizeKey(key);
+    const normalizedMembers = members
+      .map((member) => member.trim())
+      .filter(Boolean);
+    if (normalizedMembers.length === 0) return 0;
+    return this.redis.sadd(normalizedKey, normalizedMembers);
   }
 
   async sRem(key: string, ...members: string[]): Promise<number> {
-    if (members.length === 0) return 0;
-    return this.redis.srem(key, members);
+    const normalizedKey = this.normalizeKey(key);
+    const normalizedMembers = members
+      .map((member) => member.trim())
+      .filter(Boolean);
+    if (normalizedMembers.length === 0) return 0;
+    return this.redis.srem(normalizedKey, normalizedMembers);
   }
 
   async sMembers(key: string): Promise<string[]> {
-    const result = await this.redis.smembers<string[]>(key);
+    const normalizedKey = this.normalizeKey(key);
+    const result = await this.redis.smembers<string[]>(normalizedKey);
     return result ?? [];
   }
 
   async sCard(key: string): Promise<number> {
-    const result = await this.redis.scard(key);
+    const normalizedKey = this.normalizeKey(key);
+    const result = await this.redis.scard(normalizedKey);
     return result ?? 0;
   }
 
   async increment(key: string, amount = 1): Promise<number> {
-    return this.redis.incrby(key, amount);
+    const normalizedKey = this.normalizeKey(key);
+    return this.redis.incrby(normalizedKey, amount);
   }
 
   async expire(key: string, ttlSeconds: number): Promise<number> {
-    return this.redis.expire(key, ttlSeconds);
+    const normalizedKey = this.normalizeKey(key);
+    return this.redis.expire(normalizedKey, ttlSeconds);
   }
 
   async applyRateLimit(
@@ -113,6 +133,10 @@ export class RedisService {
     ttlSeconds: number,
     factory: () => Promise<T>,
   ): Promise<T> {
+    if (ttlSeconds <= 0) {
+      throw new Error('ttlSeconds must be greater than zero');
+    }
+
     const cached = await this.get<T>(key);
     if (cached !== null) {
       return cached;
@@ -121,5 +145,14 @@ export class RedisService {
     const freshValue = await factory();
     await this.set(key, freshValue, ttlSeconds);
     return freshValue;
+  }
+
+  private normalizeKey(key: string): string {
+    const normalizedKey = key.trim();
+    if (!normalizedKey) {
+      throw new Error('Redis key must be a non-empty string');
+    }
+
+    return normalizedKey;
   }
 }

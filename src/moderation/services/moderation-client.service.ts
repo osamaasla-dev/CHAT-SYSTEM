@@ -8,7 +8,9 @@ export class ModerationClientService {
   private readonly moderationApi: ModerationAPI;
 
   constructor(private readonly configService: ConfigService) {
-    const secretKey = this.configService.get<string>('MODAPI_SECRET_KEY');
+    const secretKey = this.configService
+      .get<string>('MODAPI_SECRET_KEY')
+      ?.trim();
 
     if (secretKey) {
       this.moderationApi = new ModerationAPI({ secretKey });

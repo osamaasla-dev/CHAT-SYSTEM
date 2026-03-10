@@ -23,6 +23,12 @@ export class BlockRepository {
     return tx ?? this.prisma;
   }
 
+  withTransaction<T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction((tx) => operation(tx));
+  }
+
   create(
     data: Prisma.BlockUncheckedCreateInput,
     tx?: Prisma.TransactionClient,
@@ -35,6 +41,19 @@ export class BlockRepository {
     tx?: Prisma.TransactionClient,
   ): Promise<Block> {
     return this.getClient(tx).block.delete({ where });
+  }
+
+  deleteByPair(
+    blockerId: string,
+    blockedId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<Prisma.BatchPayload> {
+    return this.getClient(tx).block.deleteMany({
+      where: {
+        blockerId,
+        blockedId,
+      },
+    });
   }
 
   findByPair(
@@ -76,7 +95,12 @@ export class BlockRepository {
         },
       },
       take: limit + 1,
-      ...(cursor ? { cursor: { id: cursor } } : {}),
+      ...(cursor
+        ? {
+            cursor: { id: cursor },
+            skip: 1,
+          }
+        : {}),
     });
   }
 

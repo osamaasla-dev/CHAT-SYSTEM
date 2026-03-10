@@ -19,7 +19,14 @@ export class AvatarMediaService {
   async useMediaForAvatar(
     params: UseMediaForAvatarParams & { tx?: Prisma.TransactionClient },
   ): Promise<UseMediaForAvatarResult> {
-    const { userId, newMediaId, previousAvatarMediaId, tx } = params;
+    const userId = params.userId.trim();
+    const newMediaId = params.newMediaId.trim();
+    const previousAvatarMediaId = params.previousAvatarMediaId?.trim();
+    const { tx } = params;
+
+    if (!userId || !newMediaId) {
+      throw new BadRequestException('INVALID_AVATAR_UPDATE');
+    }
 
     const newMedia = await this.mediaRepository.findById(newMediaId, tx);
 
@@ -42,6 +49,13 @@ export class AvatarMediaService {
         `Avatar media has invalid context: mediaId=${newMediaId} context=${newMedia.context}`,
       );
       throw new BadRequestException('AVATAR_MEDIA_INVALID_CONTEXT');
+    }
+
+    if (newMedia.deletedAt) {
+      this.logger.warn(
+        `Avatar media is already deleted: mediaId=${newMediaId} userId=${userId}`,
+      );
+      throw new BadRequestException('AVATAR_MEDIA_NOT_FOUND');
     }
 
     // Mark the new media as used for avatar.

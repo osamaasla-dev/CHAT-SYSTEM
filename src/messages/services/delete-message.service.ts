@@ -23,7 +23,13 @@ export class DeleteMessageService {
     messageId: string;
     userId: string;
   }): Promise<DeleteMessageResult> {
-    const { messageId, userId } = params;
+    const messageId = params.messageId.trim();
+    const { userId } = params;
+
+    if (!messageId) {
+      throw new BadRequestException('INVALID_MESSAGE_ID');
+    }
+
     const { keyPrefix, limit, windowSeconds } =
       MESSAGE_RATE_LIMITS.deleteMessage;
 

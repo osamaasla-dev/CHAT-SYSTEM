@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { RateLimitService } from 'src/common/services/rate-limit.service';
 import { CONTACTS_RATE_LIMITS } from '../constants/rate-limit.constants';
 import { ContactRepository } from '../repositories/contact.repository';
@@ -13,9 +14,16 @@ export class CreateContactService {
   ) {}
 
   async execute(ownerId: string, contactId: string): Promise<void> {
-    if (ownerId === contactId) {
+    const normalizedOwnerId = ownerId.trim();
+    const normalizedContactId = contactId.trim();
+
+    if (!normalizedOwnerId || !normalizedContactId) {
+      throw new BadRequestException('INVALID_CONTACT_OPERATION');
+    }
+
+    if (normalizedOwnerId === normalizedContactId) {
       this.logger.warn('Invalid contact operation: ownerId equals contactId');
-      throw new BadRequestException('Invalid contact operation');
+      throw new BadRequestException('INVALID_CONTACT_OPERATION');
     }
 
     const { keyPrefix, limit, windowSeconds } =
@@ -23,32 +31,50 @@ export class CreateContactService {
 
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: ownerId,
+      identifier: normalizedOwnerId,
       limit,
       windowSeconds,
-      logContext: `contacts:create ownerId=${ownerId} contactId=${contactId}`,
+      logContext: `contacts:create ownerId=${normalizedOwnerId} contactId=${normalizedContactId}`,
     });
 
     this.logger.log(
-      `Attempting to create contact: ownerId=${ownerId}, contactId=${contactId} started`,
+      `Attempting to create contact: ownerId=${normalizedOwnerId}, contactId=${normalizedContactId} started`,
     );
 
     try {
       await this.contactRepository.create({
-        ownerId,
-        contactId,
+        ownerId: normalizedOwnerId,
+        contactId: normalizedContactId,
       });
     } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        this.logger.log(
+          `Contact already exists: ownerId=${normalizedOwnerId}, contactId=${normalizedContactId}`,
+        );
+        return;
+      }
+
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw new BadRequestException('CONTACT_USER_NOT_FOUND');
+      }
+
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
       this.logger.error(
-        `Failed to create contact: ownerId=${ownerId}, contactId=${contactId}`,
-        error,
+        `Failed to create contact: ownerId=${normalizedOwnerId}, contactId=${normalizedContactId}: ${errorMessage}`,
       );
 
       throw new BadRequestException('FAILED');
     }
 
     this.logger.log(
-      `Contact created successfully: ownerId=${ownerId}, contactId=${contactId}`,
+      `Contact created successfully: ownerId=${normalizedOwnerId}, contactId=${normalizedContactId}`,
     );
   }
 }

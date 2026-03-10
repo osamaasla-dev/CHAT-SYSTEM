@@ -44,8 +44,10 @@ export class ChatGatewayLifecycleService {
 
   async handleConnection(server: Server, socket: Socket): Promise<void> {
     const currentUser = socket.user;
+    const userId = currentUser?.id?.trim() ?? '';
+    const sessionId = currentUser?.sessionId?.trim() ?? '';
 
-    if (!currentUser?.id || !currentUser.sessionId) {
+    if (!userId || !sessionId) {
       this.logger.warn(
         `Rejecting socket ${socket.id} because auth context is missing`,
       );
@@ -53,8 +55,6 @@ export class ChatGatewayLifecycleService {
       socket.disconnect(true);
       return;
     }
-
-    const { id: userId, sessionId } = currentUser;
     const wasOnline = await this.userPresenceService.isUserOnline(userId);
 
     await this.sessionPresenceService.handleNewSocket(
@@ -85,12 +85,12 @@ export class ChatGatewayLifecycleService {
 
   async handleDisconnect(server: Server, socket: Socket): Promise<void> {
     const currentUser = socket.user;
+    const userId = currentUser?.id?.trim() ?? '';
+    const sessionId = currentUser?.sessionId?.trim() ?? '';
 
-    if (!currentUser?.id || !currentUser.sessionId) {
+    if (!userId || !sessionId) {
       return;
     }
-
-    const { id: userId, sessionId } = currentUser;
     await this.messageRealtimeStateService.clearSocketViews(userId, socket.id);
 
     const didClearSessionPresence =
@@ -134,9 +134,10 @@ export class ChatGatewayLifecycleService {
         result.realtimeUpdates,
       );
     } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
       this.logger.error(
-        `Failed to sync delivered messages for connected user ${userId}`,
-        error as Error,
+        `Failed to sync delivered messages for connected user ${userId}: ${errorMessage}`,
       );
     }
   }

@@ -31,8 +31,13 @@ export class EditMessageService {
     userId: string;
     content: string;
   }): Promise<EditMessageResult> {
-    const { messageId, userId } = params;
+    const messageId = params.messageId.trim();
+    const { userId } = params;
     const content = params.content.trim();
+
+    if (!messageId) {
+      throw new BadRequestException('INVALID_MESSAGE_ID');
+    }
 
     if (!content) {
       throw new BadRequestException('EMPTY_MESSAGE_CONTENT');

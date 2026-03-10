@@ -1,8 +1,8 @@
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { ValidId } from 'src/common/validations/valid-id.decorator';
 
 export class CreateMessageDto {
-  @IsString()
-  @IsNotEmpty()
+  @ValidId()
   chatId!: string;
 
   @IsString()
@@ -10,7 +10,6 @@ export class CreateMessageDto {
   content!: string;
 
   @IsOptional()
-  @IsString()
-  @IsNotEmpty()
+  @ValidId()
   clientMessageId?: string;
 }

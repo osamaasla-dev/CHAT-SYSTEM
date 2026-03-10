@@ -33,10 +33,14 @@ export class GoogleLoggingService {
   }
 
   googleCallbackReceived(code: string, state: string) {
+    const codePreview = code.length > 6 ? `${code.slice(0, 6)}...` : code;
+    const statePreview =
+      state.length > 10 ? `${state.slice(0, 6)}...${state.slice(-4)}` : state;
+
     return this.loggingService.logEvent({
       type: 'GOOGLE_CALLBACK_RECEIVED',
       level: LogLevel.INFO,
-      context: { code: code.substring(0, 10) + '...', state },
+      context: { code: codePreview, state: statePreview },
     });
   }
 

@@ -20,19 +20,27 @@ export class UpdatePrivacySettingsService {
     userId: string,
     input: UpdatePrivacySettingsInput,
   ): Promise<void> {
-    this.logger.log(`Updating privacy settings for user ${userId} started`);
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
+    }
+
+    this.logger.log(
+      `Updating privacy settings for user ${normalizedUserId} started`,
+    );
     const { keyPrefix, limit, windowSeconds } =
       UPDATE_PRIVACY_SETTINGS_RATE_LIMITS.updatePrivacySettings;
 
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: userId,
+      identifier: normalizedUserId,
       limit,
       windowSeconds,
-      logContext: `privacy:update userId=${userId}`,
+      logContext: `privacy:update userId=${normalizedUserId}`,
     });
 
-    const userPrivacy = await this.privacyService.ensureSettingsForUser(userId);
+    const userPrivacy =
+      await this.privacyService.ensureSettingsForUser(normalizedUserId);
 
     const definedEntries = Object.entries(input).filter(
       ([, value]) => value !== undefined,
@@ -79,19 +87,20 @@ export class UpdatePrivacySettingsService {
     }
 
     try {
-      this.logger.log(`Updating privacy settings for user ${userId}`);
+      this.logger.log(`Updating privacy settings for user ${normalizedUserId}`);
       await this.privacySettingsRepository.update(
         { userId: userPrivacy.userId },
         updateData,
       );
 
       this.logger.log(
-        `Privacy settings updated for user ${userId} successfully`,
+        `Privacy settings updated for user ${normalizedUserId} successfully`,
       );
     } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
       this.logger.error(
-        `Failed to update privacy settings for ${userId}`,
-        error,
+        `Failed to update privacy settings for ${normalizedUserId}: ${errorMessage}`,
       );
       throw new BadRequestException('FAILED');
     }

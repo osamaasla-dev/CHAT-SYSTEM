@@ -20,9 +20,14 @@ export class GetMessageReactionsValidationService {
     userId: string;
     emoji?: string;
   }): Promise<GetMessageReactionsValidationResult> {
+    const messageId = params.messageId.trim();
+    if (!messageId) {
+      throw new BadRequestException('INVALID_MESSAGE_ID');
+    }
+
     const normalizedEmoji = this.normalizeEmoji(params.emoji);
 
-    const message = await this.messageRepository.findById(params.messageId);
+    const message = await this.messageRepository.findById(messageId);
     if (!message) {
       throw new BadRequestException('MESSAGE_NOT_FOUND');
     }

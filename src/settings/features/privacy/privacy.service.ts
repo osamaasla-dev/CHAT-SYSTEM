@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
-import type { Prisma, PrivacySettings } from '@prisma/client';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import type { PrivacySettings } from '@prisma/client';
 import { PrivacySettingsRepository } from './repositories/privacy-settings.repository';
 
 @Injectable()
@@ -21,28 +22,54 @@ export class PrivacyService {
     userId: string,
     tx?: Prisma.TransactionClient,
   ): Promise<PrivacySettings> {
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
+    }
+
     const existing = await this.privacySettingsRepository.findByUserId(
-      userId,
+      normalizedUserId,
       tx,
     );
     if (existing) {
       return existing;
     }
 
-    this.logger.log(`Creating privacy settings for user ${userId}`);
-    return this.create(
-      {
-        userId,
-      },
-      tx,
-    );
+    this.logger.log(`Creating privacy settings for user ${normalizedUserId}`);
+
+    try {
+      return await this.create(
+        {
+          userId: normalizedUserId,
+        },
+        tx,
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const concurrentSettings =
+          await this.privacySettingsRepository.findByUserId(
+            normalizedUserId,
+            tx,
+          );
+        if (concurrentSettings) {
+          return concurrentSettings;
+        }
+      }
+
+      throw error;
+    }
   }
 
   async ensureSettingsForUsers(
     userIds: string[],
     tx?: Prisma.TransactionClient,
   ): Promise<Map<string, PrivacySettings>> {
-    const uniqueUserIds = [...new Set(userIds)].filter(Boolean);
+    const uniqueUserIds = [...new Set(userIds.map((id) => id.trim()))].filter(
+      Boolean,
+    );
 
     if (uniqueUserIds.length === 0) {
       return new Map();

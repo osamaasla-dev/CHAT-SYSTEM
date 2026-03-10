@@ -47,33 +47,42 @@ export class LoggingService {
         : undefined);
 
     const userLabel = resolvedUserId ?? 'unknown';
-    const logMessage = `[${options.type}] user=${userLabel} ip=${resolvedIp ?? 'unknown'} method=${resolvedMethod ?? 'N/A'} path=${resolvedPath ?? 'N/A'}`;
+    const logMessage = `[${options.type}] user=${userLabel} ip=${
+      resolvedIp ?? 'unknown'
+    } method=${resolvedMethod ?? 'N/A'} path=${resolvedPath ?? 'N/A'}`;
 
     switch (resolvedLevel) {
       case LogLevel.WARN:
-        this.logger.warn(logMessage, resolvedUserAgent);
+        this.logger.warn(logMessage);
         break;
       case LogLevel.ERROR:
       case LogLevel.AUDIT:
-        this.logger.error(logMessage, '', resolvedUserAgent);
+        this.logger.error(logMessage);
         break;
       default:
-        this.logger.log(logMessage, resolvedUserAgent);
+        this.logger.log(logMessage);
     }
 
-    await this.prisma.log.create({
-      data: {
-        level: resolvedLevel,
-        message: options.type,
-        userId: resolvedUserId,
-        context: normalizedContext,
-        requestId: resolvedRequestId,
-        ip: resolvedIp,
-        method: resolvedMethod,
-        path: resolvedPath,
-        statusCode: resolvedStatusCode,
-        durationMs: resolvedDuration,
-      },
-    });
+    try {
+      await this.prisma.log.create({
+        data: {
+          level: resolvedLevel,
+          message: options.type,
+          userId: resolvedUserId,
+          context: normalizedContext,
+          requestId: resolvedRequestId,
+          ip: resolvedIp,
+          method: resolvedMethod,
+          path: resolvedPath,
+          statusCode: resolvedStatusCode,
+          durationMs: resolvedDuration,
+        },
+      });
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
+      // Logging must never block business flows.
+      this.logger.error(`Failed to persist log event: ${errorMessage}`);
+    }
   }
 }

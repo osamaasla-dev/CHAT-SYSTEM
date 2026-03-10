@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { FastifyReply } from 'fastify';
 import { Prisma } from '@prisma/client';
@@ -31,23 +31,26 @@ export class GoogleCallbackService {
     const frontendRedirectUrl = this.configService.get<string>(
       'FRONTEND_GOOGLE_REDIRECT_URL',
     );
+    const normalizedCode = code?.trim() ?? '';
+    const normalizedState = state?.trim() ?? '';
+
     try {
       this.logger.log('Google callback started');
-      if (!code) {
+      if (!normalizedCode) {
         this.frontendRedirect.redirect(response, frontendRedirectUrl);
         this.logger.warn('Google authorization code is required');
-        throw new BadRequestException('Google authorization code is required');
+        return;
       }
 
-      if (!state) {
+      if (!normalizedState) {
         this.frontendRedirect.redirect(response, frontendRedirectUrl);
         this.logger.warn('Google state parameter is required');
-        throw new BadRequestException('Google state parameter is required');
+        return;
       }
 
       const profile = await this.googleOAuthService.fetchVerifiedProfile(
-        code,
-        state,
+        normalizedCode,
+        normalizedState,
       );
 
       const sessionContext = this.requestContextService.snapshot();
@@ -95,8 +98,9 @@ export class GoogleCallbackService {
 
       this.frontendRedirect.redirect(response, frontendRedirectUrl);
     } catch (error) {
-      const err = error instanceof Error ? error : new Error(String(error));
-      this.logger.error('Google callback failed', err);
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
+      this.logger.error(`Google callback failed: ${errorMessage}`);
       this.frontendRedirect.redirect(response, frontendRedirectUrl);
       return;
     }

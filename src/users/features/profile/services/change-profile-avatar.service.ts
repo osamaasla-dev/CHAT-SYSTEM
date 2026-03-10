@@ -8,7 +8,6 @@ import type {
 } from '../types/my-profile.types';
 import { RateLimitService } from 'src/common/services/rate-limit.service';
 import { PROFILE_RATE_LIMITS } from '../constants/rate-limit.constants';
-import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class ChangeProfileAvatarService {
@@ -18,12 +17,22 @@ export class ChangeProfileAvatarService {
     private readonly usersRepository: UsersRepository,
     private readonly avatarMediaService: AvatarMediaService,
     private readonly rateLimitService: RateLimitService,
-    private readonly prisma: PrismaService,
   ) {}
 
   async execute(params: ChangeAvatarParams): Promise<ChangeAvatarResult> {
+    const normalizedUserId = params.userId.trim();
+    const normalizedAvatarMediaId = params.avatarMediaId.trim();
+
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
+    }
+
+    if (!normalizedAvatarMediaId) {
+      throw new BadRequestException('INVALID_AVATAR_MEDIA_ID');
+    }
+
     this.logger.log(
-      `Changing avatar for user ${params.userId} using media ${params.avatarMediaId} started`,
+      `Changing avatar for user ${normalizedUserId} using media ${normalizedAvatarMediaId} started`,
     );
 
     const { keyPrefix, limit, windowSeconds } =
@@ -31,22 +40,22 @@ export class ChangeProfileAvatarService {
 
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: params.userId,
+      identifier: normalizedUserId,
       limit,
       windowSeconds,
-      logContext: `profile:avatar:change userId=${params.userId}`,
+      logContext: `profile:avatar:change userId=${normalizedUserId}`,
     });
 
     try {
-      const result = await this.prisma.$transaction(async (tx) => {
+      const result = await this.usersRepository.withTransaction(async (tx) => {
         const user = await this.usersService.ensureUserExists(
-          params.userId,
+          normalizedUserId,
           tx,
         );
 
         const mediaResult = await this.avatarMediaService.useMediaForAvatar({
           userId: user.id,
-          newMediaId: params.avatarMediaId,
+          newMediaId: normalizedAvatarMediaId,
           previousAvatarMediaId: user.avatarMediaId ?? undefined,
           tx,
         });
@@ -64,7 +73,11 @@ export class ChangeProfileAvatarService {
 
       return result;
     } catch (error) {
-      this.logger.warn(`Change avatar failed`, error);
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
+      this.logger.warn(
+        `Change avatar failed for user ${normalizedUserId}: ${errorMessage}`,
+      );
       throw new BadRequestException('FAILED');
     }
   }

@@ -11,9 +11,16 @@ import { MediaRepository } from './repositories/media.repository';
 import { AvatarMediaService } from './services/avatar-media.service';
 import { MediaAssetDeleteService } from './services/media-asset-delete.service';
 import { PrismaModule } from 'src/prisma/prisma.module';
+import { CommonModule } from 'src/common/common.module';
 
 @Module({
-  imports: [PrismaModule, ConfigModule, ModerationModule, SessionsModule],
+  imports: [
+    PrismaModule,
+    ConfigModule,
+    CommonModule,
+    ModerationModule,
+    SessionsModule,
+  ],
   providers: [
     MediaUploadService,
     MediaDeleteService,

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ChatAccessService } from 'src/chats/services/shared/chat-access.service';
 import { NotificationRealtimeEventsService } from 'src/notifications/services/notification-realtime-events.service';
 import { NotificationReadSyncService } from 'src/notifications/services/notification-read-sync.service';
@@ -37,7 +37,12 @@ export class MarkMessagesSeenService {
     chatId: string;
     userId: string;
   }): Promise<MarkMessagesSeenResult> {
-    const { chatId, userId } = params;
+    const chatId = params.chatId.trim();
+    const { userId } = params;
+
+    if (!chatId) {
+      throw new BadRequestException('INVALID_CHAT_ID');
+    }
 
     this.logger.log(
       `Marking messages as seen in chat ${chatId} for user ${userId} started`,

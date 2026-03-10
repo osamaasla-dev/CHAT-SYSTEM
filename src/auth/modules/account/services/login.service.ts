@@ -41,39 +41,57 @@ export class LoginService {
   }) {
     this.logger.log('Login started');
     const { email, password, response } = params;
+    const normalizedEmail = email.trim().toLowerCase();
     const sessionContext = this.requestContextService.snapshot();
 
-    await this.accountLoggingService.loginStarted(email);
+    if (!normalizedEmail) {
+      await this.accountLoggingService.loginFailed('', 'EMAIL_REQUIRED');
+      throw new UnauthorizedException('INVALID_CREDIENTIALS');
+    }
+
+    await this.accountLoggingService.loginStarted(normalizedEmail);
 
     const { limit, windowSeconds, keyPrefix } = ACCOUNT_RATE_LIMITS.LOGIN;
     const { key: loginRateLimitKey } =
       await this.rateLimitService.enforceRateLimit({
         keyPrefix,
-        identifier: email,
+        identifier: normalizedEmail,
         limit,
         windowSeconds,
       });
 
-    const user = await this.userAuthEmailService.findByEmail(email);
+    const user = await this.userAuthEmailService.findByEmail(normalizedEmail);
 
     if (!user) {
-      await this.accountLoggingService.loginFailed(email, 'USER_NOT_FOUND');
+      await this.accountLoggingService.loginFailed(
+        normalizedEmail,
+        'USER_NOT_FOUND',
+      );
       throw new UnauthorizedException('INVALID_CREDIENTIALS');
     }
 
     if (user.status === 'BANNED') {
-      await this.accountLoggingService.loginFailed(email, 'USER_BANNED');
+      await this.accountLoggingService.loginFailed(
+        normalizedEmail,
+        'USER_BANNED',
+      );
       throw new BadRequestException('BANNED');
     }
 
     if (!user.emailVerifiedAt || user.status !== 'ACTIVE') {
-      await this.accountLoggingService.loginFailed(email, 'EMAIL_NOT_VERIFIED');
+      await this.accountLoggingService.loginFailed(
+        normalizedEmail,
+        'EMAIL_NOT_VERIFIED',
+      );
       throw new BadRequestException('NOT_VERIFIED');
     }
 
     const isPasswordMatch = await bcrypt.compare(password, user.password || '');
     if (!isPasswordMatch) {
-      await this.accountLoggingService.loginFailed(email, 'INVALID_PASSWORD');
+      await this.accountLoggingService.loginFailed(
+        normalizedEmail,
+        'INVALID_PASSWORD',
+      );
       throw new BadRequestException('INVALID_CREDIENTIALS');
     }
 

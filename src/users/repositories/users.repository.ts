@@ -14,6 +14,12 @@ export class UsersRepository {
     return tx ?? this.prisma;
   }
 
+  withTransaction<T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction((tx) => operation(tx));
+  }
+
   findMany(
     args: Prisma.UserFindManyArgs,
     tx?: Prisma.TransactionClient,

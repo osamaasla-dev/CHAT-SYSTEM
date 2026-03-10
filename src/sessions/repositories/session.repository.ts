@@ -10,6 +10,12 @@ export class SessionRepository {
     return tx ?? this.prisma;
   }
 
+  withTransaction<T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction((tx) => operation(tx));
+  }
+
   create(
     data: Prisma.SessionUncheckedCreateInput,
     tx?: Prisma.TransactionClient,

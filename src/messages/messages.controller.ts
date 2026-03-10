@@ -26,6 +26,8 @@ import { ToggleMessageReactionDto } from './dto/toggle-message-reaction.dto';
 import { ToggleMessageReactionService } from './services/reactions/toggle-message-reaction.service';
 import { GetMessageReactionsDto } from './dto/get-message-reactions.dto';
 import { GetMessageReactionsService } from './services/reactions/get-message-reactions.service';
+import { MessageChatIdParamDto } from './dto/chat-id-param.dto';
+import { MessageIdParamDto } from './dto/message-id-param.dto';
 
 @Controller('messages')
 @UseGuards(JwtAuthGuard, JwtSessionGuard)
@@ -61,11 +63,11 @@ export class MessagesController {
   @Get(':chatId')
   async getChatMessages(
     @CurrentUser() user: CurrentUserType,
-    @Param('chatId') chatId: string,
+    @Param() params: MessageChatIdParamDto,
     @Query() query: GetChatMessagesDto,
   ) {
     return await this.getChatMessagesService.execute({
-      chatId,
+      chatId: params.chatId,
       userId: user.id,
       limit: query.limit,
       cursor: query.cursor,
@@ -75,10 +77,10 @@ export class MessagesController {
   @Post(':chatId/seen')
   async markChatMessagesSeen(
     @CurrentUser() user: CurrentUserType,
-    @Param('chatId') chatId: string,
+    @Param() params: MessageChatIdParamDto,
   ) {
     const result = await this.markMessagesSeenService.execute({
-      chatId,
+      chatId: params.chatId,
       userId: user.id,
     });
     this.messageRealtimeEventsService.emitReceiptUpdates(
@@ -94,10 +96,10 @@ export class MessagesController {
   @Delete(':messageId')
   async deleteMessage(
     @CurrentUser() user: CurrentUserType,
-    @Param('messageId') messageId: string,
+    @Param() params: MessageIdParamDto,
   ) {
     const result = await this.deleteMessageService.execute({
-      messageId,
+      messageId: params.messageId,
       userId: user.id,
     });
 
@@ -107,11 +109,11 @@ export class MessagesController {
   @Patch(':messageId')
   async editMessage(
     @CurrentUser() user: CurrentUserType,
-    @Param('messageId') messageId: string,
+    @Param() params: MessageIdParamDto,
     @Body() dto: UpdateMessageDto,
   ) {
     const result = await this.editMessageService.execute({
-      messageId,
+      messageId: params.messageId,
       userId: user.id,
       content: dto.content,
     });
@@ -122,11 +124,11 @@ export class MessagesController {
   @Post(':messageId/reactions')
   async toggleMessageReaction(
     @CurrentUser() user: CurrentUserType,
-    @Param('messageId') messageId: string,
+    @Param() params: MessageIdParamDto,
     @Body() dto: ToggleMessageReactionDto,
   ) {
     const result = await this.toggleMessageReactionService.execute({
-      messageId,
+      messageId: params.messageId,
       userId: user.id,
       emoji: dto.emoji,
     });
@@ -143,11 +145,11 @@ export class MessagesController {
   @Get(':messageId/reactions')
   async getMessageReactions(
     @CurrentUser() user: CurrentUserType,
-    @Param('messageId') messageId: string,
+    @Param() params: MessageIdParamDto,
     @Query() query: GetMessageReactionsDto,
   ) {
     return await this.getMessageReactionsService.execute({
-      messageId,
+      messageId: params.messageId,
       userId: user.id,
       limit: query.limit,
       cursor: query.cursor,

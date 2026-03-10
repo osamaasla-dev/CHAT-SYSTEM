@@ -18,38 +18,45 @@ export class ReactivateAccountService {
   ) {}
 
   async execute(userId: string): Promise<void> {
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
+    }
+
     const { keyPrefix, limit, windowSeconds } =
       ACCOUNT_RATE_LIMITS.reactivateAccount;
 
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: userId,
+      identifier: normalizedUserId,
       limit,
       windowSeconds,
-      logContext: `account:reactivate userId=${userId}`,
+      logContext: `account:reactivate userId=${normalizedUserId}`,
     });
 
-    this.logger.log(`Reactivating account for user ${userId} started`);
+    this.logger.log(
+      `Reactivating account for user ${normalizedUserId} started`,
+    );
 
-    const user = await this.usersService.ensureUserExists(userId);
+    const user = await this.usersService.ensureUserExists(normalizedUserId);
 
     if (user.status === UserStatus.ACTIVE) {
-      this.logger.warn(`User ${userId} already active`);
+      this.logger.warn(`User ${normalizedUserId} already active`);
       throw new BadRequestException('ACCOUNT_ACTIVE');
     }
 
     await this.usersRepository.update(
-      { id: userId },
+      { id: normalizedUserId },
       {
         status: UserStatus.ACTIVE,
       },
     );
 
-    this.logger.log(`Account for user ${userId} set to active`);
+    this.logger.log(`Account for user ${normalizedUserId} set to active`);
 
     await this.loggingService.logEvent({
       type: 'ACCOUNT_REACTIVATED',
-      userId,
+      userId: normalizedUserId,
       level: LogLevel.INFO,
     });
   }

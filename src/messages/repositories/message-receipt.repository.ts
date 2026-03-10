@@ -28,6 +28,12 @@ export class MessageReceiptRepository {
     return tx ?? this.prisma;
   }
 
+  withTransaction<T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction((tx) => operation(tx));
+  }
+
   createMany(
     data: Prisma.MessageReceiptUncheckedCreateInput[],
     tx?: Prisma.TransactionClient,

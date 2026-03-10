@@ -15,6 +15,7 @@ import { UpdateChatNotificationsService } from './services/update-chat-notificat
 import { PrivateChatResponseMapper } from './services/get-private-chat/private-chat-response.mapper';
 import { ChatAccessService } from './services/shared/chat-access.service';
 import { MessagesModule } from 'src/messages/messages.module';
+import { NotificationsModule } from 'src/notifications/notifications.module';
 import { GetChatsService } from './services/get-chats/get-chats.service';
 import { GetChatsItemMapperService } from './services/get-chats/get-chats-item-mapper.service';
 import { GetChatsCollectorService } from './services/get-chats/get-chats-collector.service';
@@ -30,6 +31,7 @@ import { GetChatsResponseBuilderService } from './services/get-chats/get-chats-r
     ProfileModule,
     MediaModule,
     CommonModule,
+    NotificationsModule,
     forwardRef(() => MessagesModule),
   ],
   providers: [

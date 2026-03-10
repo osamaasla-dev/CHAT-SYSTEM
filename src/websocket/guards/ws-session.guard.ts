@@ -11,7 +11,7 @@ export class WsSessionGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const client = context.switchToWs().getClient<Socket>();
 
-    const sessionId = client.user?.sessionId;
+    const sessionId = client.user?.sessionId?.trim();
 
     if (!sessionId) {
       this.unauthorized(client, 'NO_SESSION');
@@ -30,6 +30,6 @@ export class WsSessionGuard implements CanActivate {
   }
   private unauthorized(client: Socket, reason: string) {
     client.emit('unauthorized', { reason });
-    client.disconnect();
+    client.disconnect(true);
   }
 }

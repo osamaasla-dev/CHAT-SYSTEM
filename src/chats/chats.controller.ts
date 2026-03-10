@@ -19,6 +19,8 @@ import { UpdateChatNotificationsService } from './services/update-chat-notificat
 import { UpdateMuteChatNotificationsDto } from './dto/update-chat-notifications.dto';
 import { GetChatsDto } from './dto/get-chats.dto';
 import { GetChatsService } from './services/get-chats/get-chats.service';
+import { ChatIdParamDto } from './dto/chat-id-param.dto';
+import { OtherUserIdParamDto } from './dto/other-user-id-param.dto';
 
 @Controller('chats')
 @UseGuards(JwtAuthGuard, JwtSessionGuard)
@@ -48,39 +50,39 @@ export class ChatsController {
   @Get('private/:otherUserId')
   async openOrGetPrivateChat(
     @CurrentUser() user: CurrentUserType,
-    @Param('otherUserId') otherUserId: string,
+    @Param() params: OtherUserIdParamDto,
   ) {
     return await this.getPrivateChatService.ensurePrivateChat(
       user.id,
-      otherUserId,
+      params.otherUserId,
     );
   }
 
   @Patch(':chatId/clear')
   async clearChat(
     @CurrentUser() user: CurrentUserType,
-    @Param('chatId') chatId: string,
+    @Param() params: ChatIdParamDto,
   ) {
-    return await this.clearChatService.execute(user.id, chatId);
+    return await this.clearChatService.execute(user.id, params.chatId);
   }
 
   @Delete(':chatId')
   async deleteChat(
     @CurrentUser() user: CurrentUserType,
-    @Param('chatId') chatId: string,
+    @Param() params: ChatIdParamDto,
   ) {
-    return await this.deleteChatService.execute(user.id, chatId);
+    return await this.deleteChatService.execute(user.id, params.chatId);
   }
 
   @Patch(':chatId/notifications')
   async updateChatNotificationsMute(
     @CurrentUser() user: CurrentUserType,
-    @Param('chatId') chatId: string,
+    @Param() params: ChatIdParamDto,
     @Body() dto: UpdateMuteChatNotificationsDto,
   ) {
     return await this.updateChatNotificationsService.execute(
       user.id,
-      chatId,
+      params.chatId,
       dto.mute,
       dto.muteUntil ?? null,
       dto.muteForever ?? false,

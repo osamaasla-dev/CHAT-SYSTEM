@@ -19,7 +19,12 @@ export class NotificationRealtimeEventsService {
       return;
     }
 
+    const dedupedTargets = new Map<string, NotificationRealtimeTarget>();
     for (const target of targets) {
+      dedupedTargets.set(target.userId, target);
+    }
+
+    for (const target of dedupedTargets.values()) {
       this.server.to(`user:${target.userId}`).emit('notification:new', {
         notification: target.notification,
         unreadCount: target.unreadCount,

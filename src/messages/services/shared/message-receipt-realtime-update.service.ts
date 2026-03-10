@@ -17,16 +17,28 @@ export class MessageReceiptRealtimeUpdateService {
   }): Promise<MessageReceiptRealtimeUpdate[]> {
     const { senderGroups, chatId, recipientId } = params;
     const updates: MessageReceiptRealtimeUpdate[] = [];
-    const recipientPolicy =
-      await this.messageReceiptVisibilityService.getReadReceiptsPolicy(
+    const senderIds = [...senderGroups.keys()];
+
+    if (senderIds.length === 0) {
+      return updates;
+    }
+
+    const policies =
+      await this.messageReceiptVisibilityService.getReadReceiptsPolicies([
         recipientId,
-      );
+        ...senderIds,
+      ]);
+    const recipientPolicy = policies.get(recipientId);
+
+    if (!recipientPolicy) {
+      return updates;
+    }
 
     for (const [senderId, messages] of senderGroups.entries()) {
-      const senderPolicy =
-        await this.messageReceiptVisibilityService.getReadReceiptsPolicy(
-          senderId,
-        );
+      const senderPolicy = policies.get(senderId);
+      if (!senderPolicy) {
+        continue;
+      }
 
       const blueMessageIds: string[] = [];
       const grayMessageIds: string[] = [];

@@ -17,13 +17,14 @@ export class ChangeEmailService {
   ) {}
 
   async execute(params: { userId: string; newEmail: string }) {
-    const { userId, newEmail } = params;
+    const userId = params.userId.trim();
+    const normalizedEmail = params.newEmail.trim().toLowerCase();
 
-    if (!newEmail) {
+    if (!userId || !normalizedEmail) {
       this.logger.warn('New email is required');
       await this.emailLoggingService.emailChangeFailed(
         userId,
-        newEmail,
+        normalizedEmail,
         'NEW_EMAIL_REQUIRED',
       );
       throw new BadRequestException('EMAIL_REQUIRED');
@@ -33,40 +34,40 @@ export class ChangeEmailService {
       this.logger.warn('User not found');
       await this.emailLoggingService.emailChangeFailed(
         userId,
-        newEmail,
+        normalizedEmail,
         'USER_NOT_FOUND',
       );
       throw new BadRequestException('USER_NOT_FOUND');
     }
     this.logger.log('Change email started');
 
-    if (user.email === newEmail) {
+    if (user.email === normalizedEmail) {
       await this.emailLoggingService.emailChangeFailed(
         userId,
-        newEmail,
+        normalizedEmail,
         'EMAIL_SAME_AS_CURRENT',
       );
       throw new BadRequestException('EMAIL_SAME');
     }
 
-    const existingUser = await this.usersService.findByEmail(newEmail);
+    const existingUser = await this.usersService.findByEmail(normalizedEmail);
     if (existingUser) {
       this.logger.warn('Email already in use');
       await this.emailLoggingService.emailChangeFailed(
         userId,
-        newEmail,
+        normalizedEmail,
         'EMAIL_ALREADY_IN_USE',
       );
       throw new BadRequestException('EMAIL_USED');
     }
 
     const pendingEmailOwner =
-      await this.usersService.findByPendingEmail(newEmail);
+      await this.usersService.findByPendingEmail(normalizedEmail);
     if (pendingEmailOwner && pendingEmailOwner?.id !== userId) {
       this.logger.warn('Email already pending verification');
       await this.emailLoggingService.emailChangeFailed(
         userId,
-        newEmail,
+        normalizedEmail,
         'EMAIL_ALREADY_PENDING_FOR_ANOTHER_USER',
       );
       throw new BadRequestException('EMAIL_USED');
@@ -79,28 +80,33 @@ export class ChangeEmailService {
       identifier: userId,
       limit,
       windowSeconds,
-      logContext: `userId=${user.id} newEmail=${newEmail}`,
+      logContext: `userId=${user.id} newEmail=${normalizedEmail}`,
     });
 
     try {
       const { digest, expiresAt } =
         await this.mailService.sendVerificationEmail({
-          to: newEmail,
+          to: normalizedEmail,
           userName: user.name,
         });
 
       await this.userAuthEmailService.changeEmail(user.id, {
-        pendingEmail: newEmail,
+        pendingEmail: normalizedEmail,
         verificationDigest: digest,
         verificationExpiresAt: expiresAt,
       });
 
-      await this.emailLoggingService.emailChangeRequested(userId, newEmail);
+      await this.emailLoggingService.emailChangeRequested(
+        userId,
+        normalizedEmail,
+      );
     } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'EMAIL_CHANGE_FAILED';
       await this.emailLoggingService.emailChangeFailed(
         user.id,
-        newEmail,
-        (error as Error).message,
+        normalizedEmail,
+        errorMessage,
       );
       throw new BadRequestException('FAILED');
     }

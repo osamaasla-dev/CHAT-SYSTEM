@@ -18,30 +18,37 @@ export class DeleteAccountService {
   ) {}
 
   async execute(userId: string): Promise<void> {
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
+    }
+
     const { keyPrefix, limit, windowSeconds } =
       ACCOUNT_RATE_LIMITS.deleteAccount;
 
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: userId,
+      identifier: normalizedUserId,
       limit,
       windowSeconds,
-      logContext: `account:delete userId=${userId}`,
+      logContext: `account:delete userId=${normalizedUserId}`,
     });
 
-    this.logger.log(`Deleting account for user ${userId} started`);
+    this.logger.log(`Deleting account for user ${normalizedUserId} started`);
 
-    const user = await this.usersService.ensureUserExists(userId);
+    const user = await this.usersService.ensureUserExists(normalizedUserId);
 
     if (user.deletedAt) {
-      this.logger.warn(`User ${userId} already scheduled for deletion`);
+      this.logger.warn(
+        `User ${normalizedUserId} already scheduled for deletion`,
+      );
       throw new BadRequestException('SCHEDULED_FOR_DELETION');
     }
 
     const deletionDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
     await this.usersRepository.update(
-      { id: userId },
+      { id: normalizedUserId },
       {
         status: UserStatus.INACTIVE,
         deletedAt: deletionDate,
@@ -49,12 +56,12 @@ export class DeleteAccountService {
     );
 
     this.logger.log(
-      `Account for user ${userId} marked for deletion on ${deletionDate.toISOString()}`,
+      `Account for user ${normalizedUserId} marked for deletion on ${deletionDate.toISOString()}`,
     );
 
     await this.loggingService.logEvent({
       type: 'ACCOUNT_DELETE_SCHEDULED',
-      userId,
+      userId: normalizedUserId,
       level: LogLevel.WARN,
       context: {
         scheduledDeletionAt: deletionDate.toISOString(),

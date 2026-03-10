@@ -16,6 +16,8 @@ import { CreateContactService } from './services/create-contact.service';
 import { DeleteContactService } from './services/delete-contact.service';
 import { GetContactsService } from './services/get-contacts.service';
 import { GetContactsDto } from './dto/get-contacts.dto';
+import { CreateContactDto } from './dto/create-contact.dto';
+import { ContactIdParamDto } from './dto/contact-id-param.dto';
 
 @Controller('contacts')
 export class ContactsController {
@@ -43,17 +45,17 @@ export class ContactsController {
   @UseGuards(JwtAuthGuard, JwtSessionGuard)
   async createContact(
     @CurrentUser() user: CurrentUserType,
-    @Body('contactId') contactId: string,
+    @Body() dto: CreateContactDto,
   ) {
-    return await this.createContactService.execute(user.id, contactId);
+    return await this.createContactService.execute(user.id, dto.contactId);
   }
 
   @Delete(':contactId')
   @UseGuards(JwtAuthGuard, JwtSessionGuard)
   async deleteContact(
     @CurrentUser() user: CurrentUserType,
-    @Param('contactId') contactId: string,
+    @Param() params: ContactIdParamDto,
   ) {
-    return await this.deleteContactService.execute(user.id, contactId);
+    return await this.deleteContactService.execute(user.id, params.contactId);
   }
 }

@@ -30,8 +30,13 @@ export class ToggleMessageReactionValidationService {
     userId: string;
     emoji: string;
   }): Promise<ToggleMessageReactionValidationResult> {
-    const { messageId, userId } = params;
+    const messageId = params.messageId.trim();
+    const { userId } = params;
     const emoji = params.emoji.trim();
+
+    if (!messageId) {
+      throw new BadRequestException('INVALID_MESSAGE_ID');
+    }
 
     if (!emoji) {
       throw new BadRequestException('EMPTY_REACTION_EMOJI');

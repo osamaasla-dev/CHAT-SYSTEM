@@ -13,7 +13,13 @@ export class DeleteBlockService {
   ) {}
 
   async execute(blockerId: string, blockedId: string): Promise<void> {
-    if (blockerId === blockedId) {
+    const normalizedBlockedId = blockedId.trim();
+
+    if (normalizedBlockedId.length === 0) {
+      throw new BadRequestException('INVALID_BLOCK_TARGET');
+    }
+
+    if (blockerId === normalizedBlockedId) {
       this.logger.warn('Invalid block operation: blockerId equals blockedId');
       throw new BadRequestException('Invalid block operation');
     }
@@ -25,27 +31,27 @@ export class DeleteBlockService {
       identifier: blockerId,
       limit,
       windowSeconds,
-      logContext: `blocks:delete blockerId=${blockerId} blockedId=${blockedId}`,
+      logContext: `blocks:delete blockerId=${blockerId} blockedId=${normalizedBlockedId}`,
     });
 
     this.logger.log(
-      `Attempting to delete block: blocker=${blockerId}, blocked=${blockedId} started`,
+      `Attempting to delete block: blocker=${blockerId}, blocked=${normalizedBlockedId} started`,
     );
 
-    try {
-      await this.blockRepository.delete({
-        blockerId_blockedId: { blockerId, blockedId },
-      });
-    } catch (error) {
-      this.logger.error(
-        `Failed to delete block: blocker=${blockerId}, blocked=${blockedId}`,
-        error,
+    const result = await this.blockRepository.deleteByPair(
+      blockerId,
+      normalizedBlockedId,
+    );
+
+    if (result.count === 0) {
+      this.logger.warn(
+        `Delete block was no-op (not found): blocker=${blockerId}, blocked=${normalizedBlockedId}`,
       );
-      throw new BadRequestException('FAILED');
+      return;
     }
 
     this.logger.log(
-      `Block deleted successfully: blocker=${blockerId}, blocked=${blockedId}`,
+      `Block deleted successfully: blocker=${blockerId}, blocked=${normalizedBlockedId}`,
     );
   }
 }

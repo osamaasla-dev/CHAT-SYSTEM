@@ -44,11 +44,33 @@ export class MessageRealtimeEventsService {
       return;
     }
 
+    const groupedUpdates = new Map<string, MessageReceiptRealtimeUpdate>();
+
     for (const update of updates) {
       if (update.messageIds.length === 0) {
         continue;
       }
 
+      const key = [
+        update.targetUserId,
+        update.chatId,
+        update.ticks.visibleTicks,
+        update.ticks.isBlue ? '1' : '0',
+      ].join('|');
+      const existing = groupedUpdates.get(key);
+      if (!existing) {
+        groupedUpdates.set(key, {
+          ...update,
+          messageIds: [...new Set(update.messageIds)],
+        });
+        continue;
+      }
+
+      existing.messageIds.push(...update.messageIds);
+      existing.messageIds = [...new Set(existing.messageIds)];
+    }
+
+    for (const update of groupedUpdates.values()) {
       this.server
         .to(`user:${update.targetUserId}`)
         .emit('message:receipt:update', {

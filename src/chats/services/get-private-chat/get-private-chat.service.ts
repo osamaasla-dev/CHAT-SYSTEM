@@ -24,38 +24,44 @@ export class GetPrivateChatService {
     currentUserId: string,
     otherUserId: string,
   ): Promise<PrivateChatResponse> {
+    const normalizedCurrentUserId = currentUserId.trim();
+    const normalizedOtherUserId = otherUserId.trim();
+
     this.logger.log(
-      `fetching private chat ${currentUserId} - ${otherUserId} start `,
+      `fetching private chat ${normalizedCurrentUserId} - ${normalizedOtherUserId} start `,
     );
-    if (!currentUserId || !otherUserId) {
+    if (!normalizedCurrentUserId || !normalizedOtherUserId) {
       this.logger.warn(
-        `ensurePrivateChat called with invalid ids: currentUserId=${currentUserId}, otherUserId=${otherUserId}`,
+        `ensurePrivateChat called with invalid ids: currentUserId=${normalizedCurrentUserId}, otherUserId=${normalizedOtherUserId}`,
       );
       throw new BadRequestException('INVALID_USER_IDS');
     }
 
-    if (currentUserId === otherUserId) {
+    if (normalizedCurrentUserId === normalizedOtherUserId) {
       this.logger.warn(
-        `Attempt to open private chat with self: userId=${currentUserId}`,
+        `Attempt to open private chat with self: userId=${normalizedCurrentUserId}`,
       );
       throw new BadRequestException('CANNOT_CHAT_WITH_SELF');
     }
 
-    const [first, second] = [currentUserId, otherUserId].sort();
+    const [first, second] = [
+      normalizedCurrentUserId,
+      normalizedOtherUserId,
+    ].sort();
     const privateKey = `${first}_${second}`;
 
     const chat = await this.chatRepository.withTransaction(async (tx) => {
-      await this.usersService.ensureUserExists(otherUserId, tx);
+      await this.usersService.ensureUserExists(normalizedOtherUserId, tx);
 
       const existing = await this.chatRepository.findPrivateChatByKey(
         privateKey,
-        currentUserId,
+        normalizedCurrentUserId,
         tx,
       );
 
       if (existing) {
         const myParticipant = existing.participants.find(
-          (p) => p.userId === currentUserId,
+          (p) => p.userId === normalizedCurrentUserId,
         );
 
         // If the current user had this chat soft-deleted (deletedAt set), clear it when re-opening
@@ -64,7 +70,7 @@ export class GetPrivateChatService {
             {
               chatId_userId: {
                 chatId: existing.id,
-                userId: currentUserId,
+                userId: normalizedCurrentUserId,
               },
             },
             { deletedAt: null },
@@ -77,18 +83,18 @@ export class GetPrivateChatService {
 
       return this.chatRepository.createPrivateChat(
         privateKey,
-        currentUserId,
-        otherUserId,
+        normalizedCurrentUserId,
+        normalizedOtherUserId,
         tx,
       );
     });
 
     this.logger.log(
-      `fetching private chat ${currentUserId} - ${otherUserId} success `,
+      `fetching private chat ${normalizedCurrentUserId} - ${normalizedOtherUserId} success `,
     );
     return this.privateChatResponseMapper.toPrivateChatResponse(
       chat,
-      currentUserId,
+      normalizedCurrentUserId,
     );
   }
 }

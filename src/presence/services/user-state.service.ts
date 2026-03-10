@@ -21,17 +21,32 @@ export class UserStateService {
   ) {}
 
   async setUserState(state: UserState): Promise<void> {
-    const key = PRESENCE_KEYS.userState(state.userId);
-    await this.redisService.set<UserState>(key, state);
+    const normalizedUserId = state.userId.trim();
+    if (!normalizedUserId) {
+      return;
+    }
+
+    const key = PRESENCE_KEYS.userState(normalizedUserId);
+    await this.redisService.set<UserState>(key, {
+      ...state,
+      userId: normalizedUserId,
+    });
   }
 
   async getUserState(
     currentUserId: string,
     targetUserId: string,
   ): Promise<UserState | null> {
+    const normalizedCurrentUserId = currentUserId.trim();
+    const normalizedTargetUserId = targetUserId.trim();
+
+    if (!normalizedCurrentUserId || !normalizedTargetUserId) {
+      return null;
+    }
+
     const hasBlock = await this.blocksService.hasBlockBetweenUsers(
-      currentUserId,
-      targetUserId,
+      normalizedCurrentUserId,
+      normalizedTargetUserId,
     );
 
     if (hasBlock) {
@@ -39,15 +54,15 @@ export class UserStateService {
     }
 
     const [targetPresenceHidden, currentPresenceHidden] = await Promise.all([
-      this.privacyService.isPresenceHidden(targetUserId),
-      this.privacyService.isPresenceHidden(currentUserId),
+      this.privacyService.isPresenceHidden(normalizedTargetUserId),
+      this.privacyService.isPresenceHidden(normalizedCurrentUserId),
     ]);
 
     if (targetPresenceHidden || currentPresenceHidden) {
       return null;
     }
 
-    const key = PRESENCE_KEYS.userState(targetUserId);
+    const key = PRESENCE_KEYS.userState(normalizedTargetUserId);
     return this.redisService.get<UserState>(key);
   }
 }

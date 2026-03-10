@@ -1,6 +1,6 @@
-import { IsString } from 'class-validator';
+import { ValidId } from 'src/common/validations/valid-id.decorator';
 
 export class DeleteMediaDto {
-  @IsString()
+  @ValidId()
   mediaId!: string;
 }

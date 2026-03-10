@@ -35,7 +35,9 @@ export class VerifyEmailService {
     const frontendRedirectUrl = this.configService.get<string>(
       'FRONTEND_EMAIL_REDIRECT_URL',
     );
-    if (!token) {
+    const normalizedToken = token?.trim() ?? '';
+
+    if (!normalizedToken) {
       this.logger.warn('Verification token is required');
       await this.emailLoggingService.emailVerificationFailed(
         '',
@@ -49,7 +51,7 @@ export class VerifyEmailService {
       return;
     }
 
-    const digest = cryptoHash(token);
+    const digest = cryptoHash(normalizedToken);
     const user =
       await this.userAuthEmailService.findByVerificationTokenDigest(digest);
 
@@ -114,9 +116,10 @@ export class VerifyEmailService {
             );
           activeSessionId = session.id;
         } catch (error) {
+          const errorMessage =
+            error instanceof Error ? error.message : 'UNKNOWN_ERROR';
           this.logger.warn(
-            'Failed to validate refresh token when verifying pending email',
-            error as Error,
+            `Failed to validate refresh token when verifying pending email: ${errorMessage}`,
           );
           await this.emailLoggingService.emailVerificationFailed(
             user.email,

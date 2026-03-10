@@ -52,7 +52,11 @@ export class IntrospectTokenService {
       }
 
       const payload = this.accessTokenService.verify(accessToken);
-      await this.applyRateLimit(payload.sessionId ?? '', sessionContext);
+      if (!payload.sessionId) {
+        throw new UnauthorizedException();
+      }
+
+      await this.applyRateLimit(payload.sessionId, sessionContext);
 
       const user = await this.usersService.findById(payload.sub);
 

@@ -20,6 +20,7 @@ import { RolesGuard } from 'src/auth/guards/roles.guard';
 import type { CurrentUserType } from 'src/auth/types/auth.types';
 import type { RequestWithCookies } from 'src/common/types/request.types';
 import { ChangeEmailDto } from './dto/change-email.dto';
+import { VerifyEmailQueryDto } from './dto/verify-email-query.dto';
 import { ChangeEmailService } from './services/change-email.service';
 import { VerifyEmailService } from './services/verify-email.service';
 
@@ -53,9 +54,13 @@ export class EmailController {
   })
   async verifyEmail(
     @Req() request: RequestWithCookies,
-    @Query('token') token: string,
+    @Query() query: VerifyEmailQueryDto,
     @Res({ passthrough: true }) response: FastifyReply,
   ) {
-    return await this.verifyEmailService.execute(token, response, request);
+    return await this.verifyEmailService.execute(
+      query.token,
+      response,
+      request,
+    );
   }
 }

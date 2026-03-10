@@ -98,6 +98,11 @@
     "moduleNameMapper": {
       "^src/(.*)$": "<rootDir>/src/$1"
     },
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/dist/",
+      "/.tmp-build/"
+    ],
     "coverageDirectory": "coverage",
     "testEnvironment": "node"
   }

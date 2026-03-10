@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ModerationClientService } from './moderation-client.service';
 import { ModerationResult } from '../types/moderation.types';
@@ -10,13 +10,18 @@ export class TextModerationService {
   constructor(private readonly moderationClient: ModerationClientService) {}
 
   async moderate(text: string): Promise<ModerationResult> {
+    const normalizedText = text.trim();
+    if (!normalizedText) {
+      throw new BadRequestException('TEXT_REQUIRED');
+    }
+
     try {
-      this.logger.log(`Moderating text ${text} started`);
+      this.logger.log('Moderating text started');
       const client = this.moderationClient.getClient();
       const result = await client.content.submit({
         content: {
           type: 'text',
-          text,
+          text: normalizedText,
         },
         contentId: randomUUID(),
         authorId: 'moderation-service',

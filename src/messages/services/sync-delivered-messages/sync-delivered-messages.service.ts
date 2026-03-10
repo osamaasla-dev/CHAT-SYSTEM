@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { MessageReceiptRepository } from '../../repositories/message-receipt.repository';
 import { MessageRepository } from '../../repositories/message.repository';
 import { MessageReceiptRealtimeUpdateService } from '../shared/message-receipt-realtime-update.service';
@@ -21,7 +21,14 @@ export class SyncDeliveredMessagesService {
   ) {}
 
   async execute(userId: string): Promise<SyncDeliveredMessagesResult> {
-    this.logger.log(`Sync delivered messages for user ${userId} started`);
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
+    }
+
+    this.logger.log(
+      `Sync delivered messages for user ${normalizedUserId} started`,
+    );
 
     const deliveredAt = new Date();
 
@@ -30,7 +37,7 @@ export class SyncDeliveredMessagesService {
         async (tx) => {
           const pendingDeliveries =
             await this.messageReceiptRepository.findPendingDeliveriesForUser(
-              userId,
+              normalizedUserId,
               tx,
             );
 
@@ -44,7 +51,7 @@ export class SyncDeliveredMessagesService {
 
           const updateResult =
             await this.messageReceiptRepository.markMessagesDeliveredForUser(
-              userId,
+              normalizedUserId,
               deliveredAt,
               tx,
             );
@@ -64,7 +71,7 @@ export class SyncDeliveredMessagesService {
 
     if (txResult.updatedCount === 0) {
       this.logger.log(
-        `Sync delivered messages for user ${userId} success with no updates`,
+        `Sync delivered messages for user ${normalizedUserId} success with no updates`,
       );
       return {
         updatedCount: 0,
@@ -79,7 +86,7 @@ export class SyncDeliveredMessagesService {
       });
 
     this.logger.log(
-      `Sync delivered messages for user ${userId} success updated=${txResult.updatedCount}`,
+      `Sync delivered messages for user ${normalizedUserId} success updated=${txResult.updatedCount}`,
     );
 
     return {

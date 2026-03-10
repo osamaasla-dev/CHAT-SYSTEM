@@ -10,35 +10,66 @@ export class UsersService {
     id: string,
     tx?: Prisma.TransactionClient,
   ): Promise<User | null> {
-    return this.usersRepository.findUnique({ id }, tx);
+    const normalizedId = id.trim();
+    if (!normalizedId) {
+      return null;
+    }
+
+    return this.usersRepository.findUnique({ id: normalizedId }, tx);
   }
 
   async findByUsername(
     username: string,
     tx?: Prisma.TransactionClient,
   ): Promise<User | null> {
-    return this.usersRepository.findUnique({ username }, tx);
+    const normalizedUsername = username.trim();
+    if (!normalizedUsername) {
+      return null;
+    }
+
+    return this.usersRepository.findUnique(
+      { username: normalizedUsername },
+      tx,
+    );
   }
 
   async findByEmail(
     email: string,
     tx?: Prisma.TransactionClient,
   ): Promise<User | null> {
-    return this.usersRepository.findUnique({ email }, tx);
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail) {
+      return null;
+    }
+
+    return this.usersRepository.findUnique({ email: normalizedEmail }, tx);
   }
 
   async findByPendingEmail(
     pendingEmail: string,
     tx?: Prisma.TransactionClient,
   ): Promise<User | null> {
-    return this.usersRepository.findUnique({ pendingEmail }, tx);
+    const normalizedPendingEmail = pendingEmail.trim();
+    if (!normalizedPendingEmail) {
+      return null;
+    }
+
+    return this.usersRepository.findUnique(
+      { pendingEmail: normalizedPendingEmail },
+      tx,
+    );
   }
 
   async ensureUserExists(
     id: string,
     tx?: Prisma.TransactionClient,
   ): Promise<User> {
-    const user = await this.findById(id, tx);
+    const normalizedId = id.trim();
+    if (!normalizedId) {
+      throw new NotFoundException('User not found');
+    }
+
+    const user = await this.findById(normalizedId, tx);
     if (!user) {
       throw new NotFoundException('User not found');
     }
@@ -50,6 +81,15 @@ export class UsersService {
     lastSeenAt: Date = new Date(),
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
-    await this.usersRepository.update({ id: userId }, { lastSeenAt }, tx);
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      return;
+    }
+
+    await this.usersRepository.update(
+      { id: normalizedUserId },
+      { lastSeenAt },
+      tx,
+    );
   }
 }

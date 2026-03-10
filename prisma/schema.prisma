@@ -202,6 +202,7 @@ model Chat {
 
   @@index([type])
   @@index([lastMessageAt, createdAt, id])
+  @@index([type, lastMessageAt, createdAt, id])
 }
 
 model ChatParticipant {
@@ -251,6 +252,7 @@ model Message {
   @@index([chatId])
   @@index([senderId])
   @@index([chatId, createdAt])
+  @@index([chatId, deletedAt, createdAt, id])
   @@unique([senderId, chatId, clientMessageId])
 }
 
@@ -269,6 +271,7 @@ model MessageReceipt {
   @@index([userId])
   @@index([messageId])
   @@index([userId, seenAt])
+  @@index([userId, deliveredAt, seenAt])
 }
 
 model Media {
@@ -310,6 +313,8 @@ model MessageReaction {
 
   @@unique([messageId, userId])
   @@index([userId])
+  @@index([messageId, createdAt, id])
+  @@index([messageId, emoji, createdAt, id])
 }
 
 model PrivacySettings {
@@ -354,6 +359,7 @@ model Notification {
 
   @@index([userId, readAt, createdAt])
   @@index([userId, chatId, readAt])
+  @@index([userId, chatId, type, readAt])
   @@index([messageId])
   @@index([type])
 }

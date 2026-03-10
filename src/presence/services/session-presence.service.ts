@@ -12,7 +12,12 @@ export class SessionPresenceService {
     socket: Socket,
     server: Server,
   ): Promise<void> {
-    const key = PRESENCE_KEYS.session(sessionId);
+    const normalizedSessionId = sessionId.trim();
+    if (!normalizedSessionId) {
+      return;
+    }
+
+    const key = PRESENCE_KEYS.session(normalizedSessionId);
 
     const oldSocketId = await this.redisService.get<string | null>(key);
 
@@ -28,7 +33,12 @@ export class SessionPresenceService {
   }
 
   async clearSessionPresence(sessionId: string): Promise<void> {
-    const key = PRESENCE_KEYS.session(sessionId);
+    const normalizedSessionId = sessionId.trim();
+    if (!normalizedSessionId) {
+      return;
+    }
+
+    const key = PRESENCE_KEYS.session(normalizedSessionId);
     await this.redisService.delete(key);
   }
 
@@ -36,7 +46,12 @@ export class SessionPresenceService {
     sessionId: string,
     socketId: string,
   ): Promise<boolean> {
-    const key = PRESENCE_KEYS.session(sessionId);
+    const normalizedSessionId = sessionId.trim();
+    if (!normalizedSessionId || !socketId) {
+      return false;
+    }
+
+    const key = PRESENCE_KEYS.session(normalizedSessionId);
     const currentSocketId = await this.redisService.get<string | null>(key);
 
     if (!currentSocketId || currentSocketId !== socketId) {
@@ -48,7 +63,12 @@ export class SessionPresenceService {
   }
 
   async getSocketIdForSession(sessionId: string): Promise<string | null> {
-    const key = PRESENCE_KEYS.session(sessionId);
+    const normalizedSessionId = sessionId.trim();
+    if (!normalizedSessionId) {
+      return null;
+    }
+
+    const key = PRESENCE_KEYS.session(normalizedSessionId);
     return this.redisService.get<string | null>(key);
   }
 }

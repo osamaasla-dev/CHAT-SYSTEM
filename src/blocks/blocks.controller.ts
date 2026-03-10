@@ -17,6 +17,7 @@ import { GetBlockedUsersDto } from './dto/get-blocked-users.dto';
 import { GetBlockedUsersCountService } from './services/get-blocked-users-count.service';
 import { DeleteBlockService } from './services/delete-block.service';
 import { CreateBlockService } from './services/create-block.service';
+import { BlockUserDto } from './dto/block-user.dto';
 
 @Controller('blocks')
 export class BlocksController {
@@ -50,17 +51,17 @@ export class BlocksController {
   @UseGuards(JwtAuthGuard, JwtSessionGuard)
   async createBlock(
     @CurrentUser() user: CurrentUserType,
-    @Body('blockedUserId') blockedUserId: string,
+    @Body() dto: BlockUserDto,
   ) {
-    return await this.createBlockService.execute(user.id, blockedUserId);
+    return await this.createBlockService.execute(user.id, dto.blockedUserId);
   }
 
   @Delete(':blockedUserId')
   @UseGuards(JwtAuthGuard, JwtSessionGuard)
   async deleteBlock(
     @CurrentUser() user: CurrentUserType,
-    @Param('blockedUserId') blockedUserId: string,
+    @Param() params: BlockUserDto,
   ) {
-    return await this.deleteBlockService.execute(user.id, blockedUserId);
+    return await this.deleteBlockService.execute(user.id, params.blockedUserId);
   }
 }

@@ -37,7 +37,12 @@ export class ChatGatewayMessageEventsService {
     socket: Socket,
     data: { chatId: string },
   ): Promise<MessageSeenSuccessAck | MessageErrorAck> {
-    const { chatId } = data;
+    const chatId = data.chatId?.trim() ?? '';
+    const userId = socket.user?.id?.trim() ?? '';
+
+    if (!userId) {
+      return { status: 'error', message: 'UNAUTHORIZED' };
+    }
 
     if (!chatId) {
       return { status: 'error', message: 'chatId is required' };
@@ -46,7 +51,7 @@ export class ChatGatewayMessageEventsService {
     try {
       const result = await this.markMessagesSeenService.execute({
         chatId,
-        userId: socket.user!.id,
+        userId,
       });
 
       this.messageRealtimeEventsService.emitReceiptUpdates(
@@ -71,10 +76,13 @@ export class ChatGatewayMessageEventsService {
   async handleSyncDelivered(
     socket: Socket,
   ): Promise<MessageSyncDeliveredSuccessAck | MessageErrorAck> {
+    const userId = socket.user?.id?.trim() ?? '';
+    if (!userId) {
+      return { status: 'error', message: 'UNAUTHORIZED' };
+    }
+
     try {
-      const result = await this.syncDeliveredMessagesService.execute(
-        socket.user!.id,
-      );
+      const result = await this.syncDeliveredMessagesService.execute(userId);
       this.messageRealtimeEventsService.emitReceiptUpdates(
         result.realtimeUpdates,
       );

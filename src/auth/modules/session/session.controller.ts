@@ -24,6 +24,7 @@ import { RefreshTokensService } from './services/refresh-tokens.service';
 import { RevokeSessionService } from './services/revoke-session.service';
 import { SESSION_RATE_LIMITS } from './constants/rate-limit.constants';
 import { SessionQueryService } from 'src/sessions/services/session-query.service';
+import { SessionIdParamDto } from './dto/session-id-param.dto';
 
 @Controller('auth')
 export class SessionController {
@@ -87,8 +88,8 @@ export class SessionController {
   @Roles(UserRole.USER)
   async revokeSession(
     @Req() request: RequestWithCookies,
-    @Param('sessionId') sessionId: string,
+    @Param() params: SessionIdParamDto,
   ) {
-    return this.revokeSessionService.execute(request, sessionId);
+    return this.revokeSessionService.execute(request, params.sessionId);
   }
 }

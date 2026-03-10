@@ -10,9 +10,7 @@ export class GetBlockedUsersCountService {
   async execute(userId: string): Promise<{ count: number }> {
     this.logger.log(`Fetching blocked users count for user ${userId} started`);
     const count = await this.blockRepository.countBlockedUsers(userId);
-    this.logger.log(
-      `Fetching blocked users count for user ${userId} successed`,
-    );
+    this.logger.log(`Fetching blocked users count for user ${userId} success`);
     return { count };
   }
 }

@@ -20,12 +20,17 @@ export class SessionLifecycleService {
     context?: RequestContextSnapshot,
     tx?: Prisma.TransactionClient,
   ): Promise<Session> {
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new UnauthorizedException('Invalid user');
+    }
+
     const expiresAt = computeRefreshExpiryDate();
     const contextSnapshot = context ?? {};
 
     return this.sessionRepository.create(
       {
-        userId,
+        userId: normalizedUserId,
         expiresAt,
         ip: contextSnapshot.ip,
         userAgent: contextSnapshot.userAgent,
@@ -41,12 +46,17 @@ export class SessionLifecycleService {
     context?: RequestContextSnapshot,
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
+    const normalizedSessionId = sessionId.trim();
+    if (!normalizedSessionId) {
+      throw new UnauthorizedException('Invalid session');
+    }
+
     const hashedRefreshToken = await bcrypt.hash(refreshToken, 10);
     const contextSnapshot = context ?? {};
 
     const updateResult = await this.sessionRepository.updateMany(
       {
-        id: sessionId,
+        id: normalizedSessionId,
         refreshVersion: currentRefreshVersion,
       },
       {
@@ -61,7 +71,10 @@ export class SessionLifecycleService {
 
     if (updateResult.count === 0) {
       this.logger.warn('Session version mismatch, revoking session');
-      await this.sessionRevocationService.revokeSession(sessionId, tx);
+      await this.sessionRevocationService.revokeSession(
+        normalizedSessionId,
+        tx,
+      );
       throw new UnauthorizedException('Session version mismatch');
     }
   }

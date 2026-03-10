@@ -23,13 +23,17 @@ export class ChatGatewayPresenceRoomService {
     socket: Socket,
     data: { userId: string },
   ): Promise<SocketAck> {
-    const { userId } = data;
+    const userId = data.userId?.trim() ?? '';
+    const currentUserId = socket.user?.id?.trim() ?? '';
 
     if (!userId) {
       return { status: 'error', message: 'userId is required' };
     }
 
-    const currentUserId = socket.user!.id;
+    if (!currentUserId) {
+      return { status: 'error', message: 'UNAUTHORIZED' };
+    }
+
     const hasBlock = await this.blocksService.hasBlockBetweenUsers(
       currentUserId,
       userId,
@@ -56,7 +60,7 @@ export class ChatGatewayPresenceRoomService {
     socket: Socket,
     data: { userId: string },
   ): Promise<SocketAck> {
-    const { userId } = data;
+    const userId = data.userId?.trim() ?? '';
 
     if (!userId) {
       return { status: 'error', message: 'userId is required' };
@@ -70,13 +74,17 @@ export class ChatGatewayPresenceRoomService {
     socket: Socket,
     data: { chatId: string },
   ): Promise<SocketAck> {
-    const { chatId } = data;
+    const chatId = data.chatId?.trim() ?? '';
 
     if (!chatId) {
       return { status: 'error', message: 'chatId is required' };
     }
 
-    const userId = socket.user!.id;
+    const userId = socket.user?.id?.trim() ?? '';
+    if (!userId) {
+      return { status: 'error', message: 'UNAUTHORIZED' };
+    }
+
     await this.chatAccessService.getChatWithParticipantsForUser(chatId, userId);
     await socket.join(`chat:room:${chatId}`);
     await this.messageRealtimeStateService.openChatView(
@@ -92,13 +100,17 @@ export class ChatGatewayPresenceRoomService {
     socket: Socket,
     data: { chatId: string },
   ): Promise<SocketAck> {
-    const { chatId } = data;
+    const chatId = data.chatId?.trim() ?? '';
 
     if (!chatId) {
       return { status: 'error', message: 'chatId is required' };
     }
 
-    const userId = socket.user!.id;
+    const userId = socket.user?.id?.trim() ?? '';
+    if (!userId) {
+      return { status: 'error', message: 'UNAUTHORIZED' };
+    }
+
     await socket.leave(`chat:room:${chatId}`);
     await this.messageRealtimeStateService.closeChatView(
       userId,
@@ -113,13 +125,18 @@ export class ChatGatewayPresenceRoomService {
     socket: Socket,
     data: { chatId: string; isTyping: boolean },
   ): Promise<SocketAck> {
-    const { chatId, isTyping } = data;
+    const chatId = data.chatId?.trim() ?? '';
+    const { isTyping } = data;
 
     if (!chatId || typeof isTyping !== 'boolean') {
       return { status: 'error', message: 'invalid payload' };
     }
 
-    const userId = socket.user!.id;
+    const userId = socket.user?.id?.trim() ?? '';
+    if (!userId) {
+      return { status: 'error', message: 'UNAUTHORIZED' };
+    }
+
     const chat = await this.chatAccessService.getChatWithParticipantsForUser(
       chatId,
       userId,

@@ -8,7 +8,6 @@ import { DeleteContactService } from './services/delete-contact.service';
 import { GetContactsService } from './services/get-contacts.service';
 import { SessionsModule } from 'src/sessions/sessions.module';
 import { PresenceModule } from 'src/presence/presence.module';
-import { ProfileModule } from 'src/users/features/profile/profile.module';
 import { MediaModule } from 'src/media/media.module';
 
 @Module({
@@ -17,7 +16,6 @@ import { MediaModule } from 'src/media/media.module';
     CommonModule,
     SessionsModule,
     PresenceModule,
-    ProfileModule,
     MediaModule,
   ],
   controllers: [ContactsController],

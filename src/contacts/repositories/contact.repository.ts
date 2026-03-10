@@ -16,6 +16,16 @@ export type ContactWithUser = Prisma.ContactGetPayload<{
           };
         };
         status: true;
+        settings: {
+          select: {
+            avatarVisibility: true;
+          };
+        };
+        contactsOwned: {
+          select: {
+            id: true;
+          };
+        };
         blocksReceived: {
           select: {
             blockerId: true;
@@ -35,6 +45,12 @@ export class ContactRepository {
     return tx ?? this.prisma;
   }
 
+  withTransaction<T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction((tx) => operation(tx));
+  }
+
   create(
     data: Prisma.ContactUncheckedCreateInput,
     tx?: Prisma.TransactionClient,
@@ -47,6 +63,19 @@ export class ContactRepository {
     tx?: Prisma.TransactionClient,
   ): Promise<Contact> {
     return this.getClient(tx).contact.delete({ where });
+  }
+
+  deleteByPair(
+    ownerId: string,
+    contactId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<Prisma.BatchPayload> {
+    return this.getClient(tx).contact.deleteMany({
+      where: {
+        ownerId,
+        contactId,
+      },
+    });
   }
 
   findByPair(
@@ -108,6 +137,19 @@ export class ContactRepository {
               },
             },
             status: true,
+            settings: {
+              select: {
+                avatarVisibility: true,
+              },
+            },
+            contactsOwned: {
+              where: {
+                contactId: ownerId,
+              },
+              select: {
+                id: true,
+              },
+            },
             blocksReceived: {
               where: {
                 blockerId: ownerId,
@@ -121,7 +163,12 @@ export class ContactRepository {
         },
       },
       take: limit + 1,
-      ...(cursor ? { cursor: { id: cursor } } : {}),
+      ...(cursor
+        ? {
+            cursor: { id: cursor },
+            skip: 1,
+          }
+        : {}),
     });
   }
 

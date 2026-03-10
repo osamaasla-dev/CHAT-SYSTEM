@@ -22,26 +22,34 @@ export class MediaAssetDeleteService {
   }
 
   async deleteByPublicId(publicId: string): Promise<DeleteImageResult> {
-    this.logger.log(`Deleting image ${publicId} started`);
+    const normalizedPublicId = publicId.trim();
+    if (!normalizedPublicId) {
+      return {
+        publicId: '',
+        result: 'not_found',
+      };
+    }
+
+    this.logger.log(`Deleting image ${normalizedPublicId} started`);
     try {
       const response: UploadApiResponse | UploadApiErrorResponse =
         ensureDestroyResponse(
-          await cloudinary.uploader.destroy(publicId, {
+          await cloudinary.uploader.destroy(normalizedPublicId, {
             resource_type: 'image',
             type: 'authenticated',
           }),
         );
       const status = getDestroyResultStatus(response);
       this.logger.log(
-        `Deleting image ${publicId} finished with status=${status}`,
+        `Deleting image ${normalizedPublicId} finished with status=${status}`,
       );
       return {
-        publicId,
+        publicId: normalizedPublicId,
         result: status,
       };
     } catch (error) {
       const reason = toError(error, 'Cloudinary delete failed');
-      this.logger.error('Cloudinary delete failed', reason);
+      this.logger.error(`Cloudinary delete failed: ${reason.message}`);
       throw reason;
     }
   }

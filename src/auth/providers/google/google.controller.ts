@@ -18,6 +18,10 @@ export class GoogleController {
     @Query('state') state: string,
     @Res({ passthrough: true }) response: FastifyReply,
   ) {
-    return this.googleService.handleGoogleCallback(code, state, response);
+    return this.googleService.handleGoogleCallback(
+      code ?? '',
+      state ?? '',
+      response,
+    );
   }
 }

@@ -19,25 +19,30 @@ export class SearchUserByUsernameService {
     currentUserId: string,
     username: string,
   ): Promise<SearchUserResult> {
+    const normalizedCurrentUserId = currentUserId.trim();
     const normalizedUsername = username.trim().toLowerCase();
+
+    if (!normalizedCurrentUserId || !normalizedUsername) {
+      throw new BadRequestException('USER_NOT_FOUND_OR_UNAVAILABLE');
+    }
 
     const { keyPrefix, limit, windowSeconds } =
       SEARCH_RATE_LIMITS.searchByUsername;
 
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: currentUserId,
+      identifier: normalizedCurrentUserId,
       limit,
       windowSeconds,
-      logContext: `search:user:username userId=${currentUserId} username=${normalizedUsername}`,
+      logContext: `search:user:username userId=${normalizedCurrentUserId} username=${normalizedUsername}`,
     });
 
     const targetUser = await this.usersRepository.findForUsernameSearch(
       normalizedUsername,
-      currentUserId,
+      normalizedCurrentUserId,
     );
 
-    if (!targetUser || targetUser.id === currentUserId) {
+    if (!targetUser || targetUser.id === normalizedCurrentUserId) {
       throw new BadRequestException('USER_NOT_FOUND_OR_UNAVAILABLE');
     }
 
@@ -53,7 +58,7 @@ export class SearchUserByUsernameService {
 
     if (targetUser.avatarMedia) {
       const canView = await this.canViewAvatarService.canViewAvatar({
-        viewerId: currentUserId,
+        viewerId: normalizedCurrentUserId,
         ownerId: targetUser.id,
       });
 

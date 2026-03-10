@@ -13,13 +13,17 @@ export class ChatGatewayUserEventsService {
     socket: Socket,
     data: { userId: string },
   ): SocketAck {
-    const { userId } = data;
+    const userId = data.userId?.trim() ?? '';
 
     if (!userId) {
       return { status: 'error', message: 'userId is required' };
     }
 
-    const currentUserId = socket.user!.id;
+    const currentUserId = socket.user?.id?.trim() ?? '';
+    if (!currentUserId) {
+      return { status: 'error', message: 'UNAUTHORIZED' };
+    }
+
     server.to(`user:${userId}`).emit('user:unblock', {
       userId: currentUserId,
     });
@@ -32,13 +36,17 @@ export class ChatGatewayUserEventsService {
     socket: Socket,
     data: { userId: string },
   ): SocketAck {
-    const { userId } = data;
+    const userId = data.userId?.trim() ?? '';
 
     if (!userId) {
       return { status: 'error', message: 'userId is required' };
     }
 
-    const currentUserId = socket.user!.id;
+    const currentUserId = socket.user?.id?.trim() ?? '';
+    if (!currentUserId) {
+      return { status: 'error', message: 'UNAUTHORIZED' };
+    }
+
     server.to(`user:${userId}`).emit('user:block', {
       userId: currentUserId,
     });

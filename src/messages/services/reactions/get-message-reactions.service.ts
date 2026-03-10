@@ -24,33 +24,33 @@ export class GetMessageReactionsService {
     cursor?: string;
     emoji?: string;
   }): Promise<GetMessageReactionsResult> {
+    const { userId } = params;
     const requestedLimit = params.limit ?? DEFAULT_LIMIT;
     const limit = Math.min(Math.max(requestedLimit, 1), MAX_LIMIT);
     const cursor = this.normalizeCursor(params.cursor);
 
     const validation =
       await this.getMessageReactionsValidationService.validateAndLoad(params);
+    const messageId = validation.message.id;
 
     this.logger.log(
-      `Fetching reactions for message ${params.messageId} user=${params.userId} limit=${limit} cursor=${
+      `Fetching reactions for message ${messageId} user=${userId} limit=${limit} cursor=${
         cursor ?? 'null'
       } emoji=${validation.filterEmoji ?? 'all'}`,
     );
 
     const [countRows, myReactionRow, rows] = await Promise.all([
-      this.messageReactionRepository.findEmojiCountsByMessageId(
-        params.messageId,
-      ),
+      this.messageReactionRepository.findEmojiCountsByMessageId(messageId),
       this.messageReactionRepository.findByMessageAndUserWithUser(
-        params.messageId,
-        params.userId,
+        messageId,
+        userId,
       ),
       this.messageReactionRepository.findByMessageIdPaginatedWithUsers({
-        messageId: params.messageId,
+        messageId,
         limit,
         cursor: cursor ?? undefined,
         emoji: validation.filterEmoji ?? undefined,
-        excludeUserId: params.userId,
+        excludeUserId: userId,
       }),
     ]);
 
@@ -58,7 +58,7 @@ export class GetMessageReactionsService {
     const items =
       await this.getMessageReactionsPresentationService.toReactionListItems({
         rows,
-        viewerId: params.userId,
+        viewerId: userId,
       });
 
     const myReactionMatchesFilter =
@@ -70,14 +70,14 @@ export class GetMessageReactionsService {
       myReactionRow && myReactionMatchesFilter
         ? await this.getMessageReactionsPresentationService.toReactionListItem({
             row: myReactionRow,
-            viewerId: params.userId,
+            viewerId: userId,
           })
         : null;
 
     const totalCount = countRows.reduce((sum, item) => sum + item.count, 0);
 
     return {
-      messageId: validation.message.id,
+      messageId,
       chatId: validation.message.chatId,
       filterEmoji: validation.filterEmoji,
       myReaction,

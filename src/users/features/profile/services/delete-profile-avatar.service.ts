@@ -4,7 +4,6 @@ import { UsersRepository } from 'src/users/repositories/users.repository';
 import { MediaDeleteService } from 'src/media/services/media-delete.service';
 import { RateLimitService } from 'src/common/services/rate-limit.service';
 import { PROFILE_RATE_LIMITS } from '../constants/rate-limit.constants';
-import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class DeleteProfileAvatarService {
@@ -15,39 +14,44 @@ export class DeleteProfileAvatarService {
     private readonly usersRepository: UsersRepository,
     private readonly mediaDeleteService: MediaDeleteService,
     private readonly rateLimitService: RateLimitService,
-    private readonly prisma: PrismaService,
   ) {}
 
   async execute(userId: string): Promise<void> {
-    this.logger.log(`Deleting avatar for user ${userId} started`);
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
+    }
+
+    this.logger.log(`Deleting avatar for user ${normalizedUserId} started`);
 
     const { keyPrefix, limit, windowSeconds } =
       PROFILE_RATE_LIMITS.deleteAvatar;
 
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: userId,
+      identifier: normalizedUserId,
       limit,
       windowSeconds,
-      logContext: `profile:avatar:delete userId=${userId}`,
+      logContext: `profile:avatar:delete userId=${normalizedUserId}`,
     });
 
-    const user = await this.usersService.ensureUserExists(userId);
+    const user = await this.usersService.ensureUserExists(normalizedUserId);
 
-    if (!user.avatarMediaId) {
-      this.logger.warn(`User ${userId} has no avatar to delete`);
+    const avatarMediaId = user.avatarMediaId;
+    if (!avatarMediaId) {
+      this.logger.warn(`User ${normalizedUserId} has no avatar to delete`);
       throw new BadRequestException('AVATAR_NOT_SET');
     }
 
     try {
-      await this.prisma.$transaction(async (tx) => {
+      await this.usersRepository.withTransaction(async (tx) => {
         await this.mediaDeleteService.execute({
-          mediaId: user.avatarMediaId!,
+          mediaId: avatarMediaId,
           tx,
         });
 
         await this.usersRepository.update(
-          { id: userId },
+          { id: normalizedUserId },
           {
             avatarMediaId: null,
           },
@@ -55,9 +59,13 @@ export class DeleteProfileAvatarService {
         );
       });
 
-      this.logger.log(`Avatar deleted for user ${userId}`);
+      this.logger.log(`Avatar deleted for user ${normalizedUserId}`);
     } catch (error) {
-      this.logger.error(`Failed deleting avatar for user ${userId}`, error);
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
+      this.logger.error(
+        `Failed deleting avatar for user ${normalizedUserId}: ${errorMessage}`,
+      );
       throw new BadRequestException('FAILED');
     }
   }

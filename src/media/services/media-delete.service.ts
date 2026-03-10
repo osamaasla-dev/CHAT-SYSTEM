@@ -22,7 +22,12 @@ export class MediaDeleteService {
     mediaId: string;
     tx?: Prisma.TransactionClient;
   }): Promise<DeleteImageResult> {
-    const { mediaId, tx } = params;
+    const mediaId = params.mediaId.trim();
+    const { tx } = params;
+
+    if (!mediaId) {
+      throw new NotFoundException('MEDIA_NOT_FOUND');
+    }
 
     this.logger.log(`Deleting media ${mediaId} started`);
 

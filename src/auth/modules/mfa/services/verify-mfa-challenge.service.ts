@@ -40,6 +40,11 @@ export class VerifyMfaChallengeService {
     response: FastifyReply,
   ): Promise<{ verified: boolean }> {
     this.logger.log('Verifying MFA challenge started');
+    const normalizedCode = code?.trim() ?? '';
+
+    if (!normalizedCode) {
+      throw new BadRequestException('INVALID_MFA_CODE');
+    }
 
     const { payload: userPayload, hashedTempSessionId } =
       await resolveTempSessionPayload({
@@ -82,7 +87,7 @@ export class VerifyMfaChallengeService {
       throw new BadRequestException('INVALID_MFA_TOKEN');
     }
 
-    const codeDigest = cryptoHash(code);
+    const codeDigest = cryptoHash(normalizedCode);
     if (codeDigest !== challenge.codeDigest) {
       this.logger.warn(`Invalid MFA code for user ${userPayload.id}`);
       await this.mfaLoggingService.mfaChallengeFailed(

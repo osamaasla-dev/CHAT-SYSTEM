@@ -30,9 +30,14 @@ export class CreateMessageService {
     content: string;
     clientMessageId?: string;
   }): Promise<CreateMessageResult> {
-    const { currentUser, chatId } = params;
+    const { currentUser } = params;
+    const chatId = params.chatId.trim();
     const content = params.content.trim();
     const clientMessageId = params.clientMessageId?.trim() || undefined;
+
+    if (!chatId) {
+      throw new BadRequestException('INVALID_CHAT_ID');
+    }
 
     if (!content) {
       throw new BadRequestException('EMPTY_MESSAGE_CONTENT');

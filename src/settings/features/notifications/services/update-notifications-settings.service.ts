@@ -19,22 +19,29 @@ export class UpdateNotificationsSettingsService {
     userId: string,
     input: UpdateNotificationsSettingsInput,
   ): Promise<void> {
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
+    }
+
     this.logger.log(
-      `Updating notification settings for user ${userId} started`,
+      `Updating notification settings for user ${normalizedUserId} started`,
     );
     const { keyPrefix, limit, windowSeconds } =
       UPDATE_NOTIFICATIONS_SETTINGS_RATE_LIMITS.updateNotificationsSettings;
 
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: userId,
+      identifier: normalizedUserId,
       limit,
       windowSeconds,
-      logContext: `notifications:update userId=${userId}`,
+      logContext: `notifications:update userId=${normalizedUserId}`,
     });
 
     const userNotificationsSettings =
-      await this.notificationsSettingsService.ensureSettingsForUser(userId);
+      await this.notificationsSettingsService.ensureSettingsForUser(
+        normalizedUserId,
+      );
 
     const definedEntries = Object.entries(input).filter(
       ([, value]) => value !== undefined,
@@ -61,12 +68,13 @@ export class UpdateNotificationsSettingsService {
       );
 
       this.logger.log(
-        `Notification settings updated for user ${userId} successfully`,
+        `Notification settings updated for user ${normalizedUserId} successfully`,
       );
     } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
       this.logger.error(
-        `Failed to update notification settings for ${userId}`,
-        error,
+        `Failed to update notification settings for ${normalizedUserId}: ${errorMessage}`,
       );
       throw new BadRequestException('FAILED');
     }

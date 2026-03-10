@@ -33,10 +33,19 @@ export class RateLimitService {
       logContext,
     } = params;
 
+    const normalizedPrefix = keyPrefix.trim();
+    if (!normalizedPrefix || limit < 1 || windowSeconds < 1) {
+      throw new Error('INVALID_RATE_LIMIT_CONFIGURATION');
+    }
+
     const sessionContext = this.requestContextService.snapshot();
     const ip = sessionContext.ip ?? 'unknown';
 
-    const rateLimitKey = this.buildRateLimitKey(keyPrefix, identifier, ip);
+    const rateLimitKey = this.buildRateLimitKey(
+      normalizedPrefix,
+      identifier,
+      ip,
+    );
     const { attempts } = await this.redisService.applyRateLimit(
       rateLimitKey,
       limit,
@@ -61,7 +70,7 @@ export class RateLimitService {
     key: string,
     ip: string,
   ): string {
-    const normalizedKey = key.trim().toLowerCase();
+    const normalizedKey = key.trim().toLowerCase() || 'unknown';
     const normalizedIp = ip || 'unknown';
     return `${keyPrefix}:${normalizedKey}:${normalizedIp}`;
   }

@@ -20,23 +20,32 @@ export class RequestPasswordResetService {
 
   async execute(email: string) {
     this.logger.log('Request password reset started');
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!normalizedEmail) {
+      await this.passwordLoggingService.passwordResetFailed(
+        '',
+        'INVALID_EMAIL',
+      );
+      throw new BadRequestException('INVALID_EMAIL');
+    }
 
     const { limit, windowSeconds, keyPrefix } =
       PASSWORD_RATE_LIMITS.PASSWORD_RESET_REQUEST;
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: email,
+      identifier: normalizedEmail,
       limit,
       windowSeconds,
-      logContext: `email=${email}`,
+      logContext: `email=${normalizedEmail}`,
     });
 
-    const user = await this.userAuthEmailService.findByEmail(email);
+    const user = await this.userAuthEmailService.findByEmail(normalizedEmail);
 
     if (!user) {
       this.logger.warn('User not found');
       await this.passwordLoggingService.passwordResetFailed(
-        email,
+        normalizedEmail,
         'USER_NOT_FOUND',
       );
       throw new BadRequestException('INVALID_EMAIL');

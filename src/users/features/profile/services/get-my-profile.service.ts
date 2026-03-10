@@ -15,25 +15,33 @@ export class GetMyProfileService {
   ) {}
 
   async getByUserId(userId: string): Promise<MyProfileInfo> {
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
+    }
+
     const { keyPrefix, limit, windowSeconds } =
       PROFILE_RATE_LIMITS.getMyProfile;
 
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: userId,
+      identifier: normalizedUserId,
       limit,
       windowSeconds,
-      logContext: `profile:get userId=${userId}`,
+      logContext: `profile:get userId=${normalizedUserId}`,
     });
     try {
-      this.logger.log(`Getting profile for user ${userId} started`);
-      const user = await this.usersRepository.findByIdWithAvatarMedia(userId);
+      this.logger.log(`Getting profile for user ${normalizedUserId} started`);
+      const user =
+        await this.usersRepository.findByIdWithAvatarMedia(normalizedUserId);
 
       if (!user) {
         throw new BadRequestException('USER_NOT_FOUND');
       }
 
-      this.logger.log(`Getting profile for user ${userId} successfully`);
+      this.logger.log(
+        `Getting profile for user ${normalizedUserId} successfully`,
+      );
 
       const avatarUrl = user.avatarMedia
         ? this.mediaUrlService.generateUrl({
@@ -51,7 +59,15 @@ export class GetMyProfileService {
         deletedAt: user.deletedAt,
       };
     } catch (error: unknown) {
-      this.logger.error(`Getting profile for user ${userId} failed`, error);
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
+      this.logger.error(
+        `Getting profile for user ${normalizedUserId} failed: ${errorMessage}`,
+      );
       throw new BadRequestException('FAILED');
     }
   }

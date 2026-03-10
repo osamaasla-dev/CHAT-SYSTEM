@@ -1,4 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { RequestWithCookies } from 'src/common/types/request.types';
 import { RequestContextService } from 'src/common/services/request-context.service';
 import { SessionLoggingService } from './session-logging.service';
@@ -15,6 +19,11 @@ export class RevokeSessionService {
   ) {}
 
   async execute(request: RequestWithCookies, sessionId: string) {
+    const normalizedSessionId = sessionId.trim();
+    if (!normalizedSessionId) {
+      throw new BadRequestException('INVALID_SESSION_ID');
+    }
+
     const refreshToken = request.cookies?.refresh_token;
 
     if (!refreshToken) {
@@ -28,12 +37,12 @@ export class RevokeSessionService {
     );
 
     const session =
-      await this.sessionRevocationService.findSessionById(sessionId);
+      await this.sessionRevocationService.findSessionById(normalizedSessionId);
 
     if (!session || session.userId !== payload.sub) {
       this.sessionLoggingService.sessionRevokeUnauthorized(
         payload.sub,
-        sessionId,
+        normalizedSessionId,
       );
       throw new UnauthorizedException();
     }
@@ -42,9 +51,9 @@ export class RevokeSessionService {
       return { message: 'Session already revoked' };
     }
 
-    await this.sessionRevocationService.revokeSession(sessionId);
+    await this.sessionRevocationService.revokeSession(normalizedSessionId);
 
-    this.sessionLoggingService.sessionRevoked(payload.sub, sessionId);
+    this.sessionLoggingService.sessionRevoked(payload.sub, normalizedSessionId);
 
     return { message: 'Session revoked successfully' };
   }

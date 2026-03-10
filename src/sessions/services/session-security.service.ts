@@ -26,7 +26,7 @@ export class SessionSecurityService {
   ): Promise<{ session: Session; payload: JwtPayload }> {
     this.logger.log('Validating refresh token start');
     const payload = this.refreshTokenService.verify(refreshToken);
-    this.logger.log('Validating refresh token end', { payload });
+    this.logger.log('Refresh token decoded');
     const session = await this.sessionRepository.findUnique({
       id: payload.sessionId,
     });

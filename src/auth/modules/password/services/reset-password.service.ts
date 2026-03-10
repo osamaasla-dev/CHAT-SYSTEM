@@ -20,8 +20,9 @@ export class ResetPasswordService {
 
   async execute(token: string, password: string) {
     this.logger.log('Reset password started');
+    const normalizedToken = token?.trim() ?? '';
 
-    if (!token) {
+    if (!normalizedToken) {
       this.logger.warn('Reset token is required');
       await this.passwordLoggingService.passwordResetFailed(
         '',
@@ -34,13 +35,13 @@ export class ResetPasswordService {
       PASSWORD_RATE_LIMITS.PASSWORD_RESET;
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: token,
+      identifier: normalizedToken,
       limit,
       windowSeconds,
       logContext: 'reset-password',
     });
 
-    const digest = cryptoHash(token);
+    const digest = cryptoHash(normalizedToken);
     const user =
       await this.userAuthPasswordService.findByResetPasswordTokenDigest(digest);
 

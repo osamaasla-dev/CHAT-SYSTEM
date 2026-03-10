@@ -1,20 +1,20 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { NotificationsSettingsRepository } from '../repositories/notifications-settings.repository';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import type { NotificationSettings } from '@prisma/client';
+import { NotificationsSettingsService } from '../notifications-settings.service';
 @Injectable()
 export class GetNotificationsSettingsService {
   constructor(
-    private readonly notificationsSettingsRepository: NotificationsSettingsRepository,
+    private readonly notificationsSettingsService: NotificationsSettingsService,
   ) {}
 
   async execute(userId: string): Promise<NotificationSettings> {
-    const settings =
-      await this.notificationsSettingsRepository.findByUserId(userId);
-
-    if (!settings) {
-      throw new NotFoundException('NOTIFICATION_SETTINGS_NOT_FOUND');
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
     }
 
-    return settings;
+    return this.notificationsSettingsService.ensureSettingsForUser(
+      normalizedUserId,
+    );
   }
 }

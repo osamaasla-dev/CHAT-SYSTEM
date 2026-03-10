@@ -10,6 +10,12 @@ export class PrivacySettingsRepository {
     return tx ?? this.prisma;
   }
 
+  withTransaction<T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction((tx) => operation(tx));
+  }
+
   update(
     where: Prisma.PrivacySettingsWhereUniqueInput,
     data: Prisma.PrivacySettingsUpdateInput,

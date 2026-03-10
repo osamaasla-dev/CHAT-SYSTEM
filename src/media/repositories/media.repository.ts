@@ -10,6 +10,12 @@ export class MediaRepository {
     return tx ?? this.prisma;
   }
 
+  withTransaction<T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction((tx) => operation(tx));
+  }
+
   create(
     data: Prisma.MediaUncheckedCreateInput,
     tx?: Prisma.TransactionClient,

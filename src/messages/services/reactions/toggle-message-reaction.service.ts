@@ -21,9 +21,11 @@ export class ToggleMessageReactionService {
     userId: string;
     emoji: string;
   }): Promise<ToggleMessageReactionResult> {
-    const { messageId, userId } = params;
+    const { userId } = params;
     const validation =
       await this.toggleMessageReactionValidationService.validateAndLoad(params);
+    const messageId = validation.message.id;
+
     const { action, reactions } =
       await this.toggleMessageReactionWriteService.execute({
         messageId,

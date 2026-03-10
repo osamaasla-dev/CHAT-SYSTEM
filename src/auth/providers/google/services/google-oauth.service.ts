@@ -30,8 +30,15 @@ export class GoogleOAuthService {
     code: string,
     state: string,
   ): Promise<GoogleUserInfo> {
-    await this.verifyAndConsumeState(state);
-    const googleTokens = await this.exchangeCodeForTokens(code);
+    const normalizedCode = code?.trim() ?? '';
+    const normalizedState = state?.trim() ?? '';
+
+    if (!normalizedCode || !normalizedState) {
+      throw new BadRequestException('Invalid Google OAuth request');
+    }
+
+    await this.verifyAndConsumeState(normalizedState);
+    const googleTokens = await this.exchangeCodeForTokens(normalizedCode);
     const profile = await this.fetchUserProfile(googleTokens.access_token);
     this.ensureGoogleEmailVerified(profile);
     return profile;
@@ -53,9 +60,13 @@ export class GoogleOAuthService {
   private async exchangeCodeForTokens(
     code: string,
   ): Promise<GoogleTokenResponse> {
-    const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
-    const clientSecret = this.configService.get<string>('GOOGLE_CLIENT_SECRET');
-    const redirectUri = this.configService.get<string>('GOOGLE_REDIRECT_URI');
+    const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID')?.trim();
+    const clientSecret = this.configService
+      .get<string>('GOOGLE_CLIENT_SECRET')
+      ?.trim();
+    const redirectUri = this.configService
+      .get<string>('GOOGLE_REDIRECT_URI')
+      ?.trim();
 
     if (!clientId || !clientSecret || !redirectUri) {
       this.logger.warn('Google OAuth configuration is incomplete');
@@ -117,7 +128,7 @@ export class GoogleOAuthService {
 
   private ensureGoogleEmailVerified(profile: GoogleUserInfo) {
     if (!profile.email || !profile.email_verified) {
-      this.logger.warn('Google account email not verified or missing', profile);
+      this.logger.warn('Google account email not verified or missing');
       throw new UnauthorizedException('Google email is not verified');
     }
   }

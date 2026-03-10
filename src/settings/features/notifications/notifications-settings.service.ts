@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
-import type { NotificationSettings, Prisma } from '@prisma/client';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import type { NotificationSettings } from '@prisma/client';
 import { NotificationsSettingsRepository } from './repositories/notifications-settings.repository';
 
 @Injectable()
@@ -21,33 +22,63 @@ export class NotificationsSettingsService {
     userId: string,
     tx?: Prisma.TransactionClient,
   ): Promise<NotificationSettings> {
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
+    }
+
     const existing = await this.notificationsSettingsRepository.findByUserId(
-      userId,
+      normalizedUserId,
       tx,
     );
     if (existing) {
       return existing;
     }
 
-    this.logger.log(`Creating notification settings for user ${userId}`);
-    return this.create({ userId }, tx);
+    this.logger.log(
+      `Creating notification settings for user ${normalizedUserId}`,
+    );
+
+    try {
+      return await this.create({ userId: normalizedUserId }, tx);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const concurrentSettings =
+          await this.notificationsSettingsRepository.findByUserId(
+            normalizedUserId,
+            tx,
+          );
+        if (concurrentSettings) {
+          return concurrentSettings;
+        }
+      }
+
+      throw error;
+    }
   }
 
   async getMessageNotificationsEnabledMap(
     userIds: string[],
     tx?: Prisma.TransactionClient,
   ): Promise<Map<string, boolean>> {
-    if (userIds.length === 0) {
+    const normalizedUserIds = [
+      ...new Set(userIds.map((id) => id.trim())),
+    ].filter(Boolean);
+
+    if (normalizedUserIds.length === 0) {
       return new Map();
     }
 
     const rows = await this.notificationsSettingsRepository.findByUserIds(
-      userIds,
+      normalizedUserIds,
       tx,
     );
 
     const map = new Map<string, boolean>();
-    for (const userId of userIds) {
+    for (const userId of normalizedUserIds) {
       map.set(userId, true);
     }
 

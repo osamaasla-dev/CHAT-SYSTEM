@@ -270,6 +270,9 @@ CREATE INDEX "Chat_type_idx" ON "Chat"("type");
 CREATE INDEX "Chat_lastMessageAt_createdAt_id_idx" ON "Chat"("lastMessageAt", "createdAt", "id");
 
 -- CreateIndex
+CREATE INDEX "Chat_type_lastMessageAt_createdAt_id_idx" ON "Chat"("type", "lastMessageAt", "createdAt", "id");
+
+-- CreateIndex
 CREATE INDEX "ChatParticipant_userId_idx" ON "ChatParticipant"("userId");
 
 -- CreateIndex
@@ -291,6 +294,9 @@ CREATE INDEX "Message_senderId_idx" ON "Message"("senderId");
 CREATE INDEX "Message_chatId_createdAt_idx" ON "Message"("chatId", "createdAt");
 
 -- CreateIndex
+CREATE INDEX "Message_chatId_deletedAt_createdAt_id_idx" ON "Message"("chatId", "deletedAt", "createdAt", "id");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "Message_senderId_chatId_clientMessageId_key" ON "Message"("senderId", "chatId", "clientMessageId");
 
 -- CreateIndex
@@ -301,6 +307,9 @@ CREATE INDEX "MessageReceipt_messageId_idx" ON "MessageReceipt"("messageId");
 
 -- CreateIndex
 CREATE INDEX "MessageReceipt_userId_seenAt_idx" ON "MessageReceipt"("userId", "seenAt");
+
+-- CreateIndex
+CREATE INDEX "MessageReceipt_userId_deliveredAt_seenAt_idx" ON "MessageReceipt"("userId", "deliveredAt", "seenAt");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "MessageReceipt_messageId_userId_key" ON "MessageReceipt"("messageId", "userId");
@@ -321,6 +330,12 @@ CREATE INDEX "Media_type_context_idx" ON "Media"("type", "context");
 CREATE INDEX "MessageReaction_userId_idx" ON "MessageReaction"("userId");
 
 -- CreateIndex
+CREATE INDEX "MessageReaction_messageId_createdAt_id_idx" ON "MessageReaction"("messageId", "createdAt", "id");
+
+-- CreateIndex
+CREATE INDEX "MessageReaction_messageId_emoji_createdAt_id_idx" ON "MessageReaction"("messageId", "emoji", "createdAt", "id");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "MessageReaction_messageId_userId_key" ON "MessageReaction"("messageId", "userId");
 
 -- CreateIndex
@@ -334,6 +349,9 @@ CREATE INDEX "Notification_userId_readAt_createdAt_idx" ON "Notification"("userI
 
 -- CreateIndex
 CREATE INDEX "Notification_userId_chatId_readAt_idx" ON "Notification"("userId", "chatId", "readAt");
+
+-- CreateIndex
+CREATE INDEX "Notification_userId_chatId_type_readAt_idx" ON "Notification"("userId", "chatId", "type", "readAt");
 
 -- CreateIndex
 CREATE INDEX "Notification_messageId_idx" ON "Notification"("messageId");

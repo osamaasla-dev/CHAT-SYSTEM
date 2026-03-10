@@ -25,9 +25,14 @@ export class GetChatMessagesService {
     limit?: number;
     cursor?: string;
   }): Promise<GetChatMessagesResult> {
-    const { chatId, userId, cursor } = params;
+    const chatId = params.chatId.trim();
+    const { userId, cursor } = params;
     const requestedLimit = params.limit ?? DEFAULT_LIMIT;
     const limit = Math.min(Math.max(requestedLimit, 1), MAX_LIMIT);
+
+    if (!chatId) {
+      throw new BadRequestException('INVALID_CHAT_ID');
+    }
 
     this.logger.log(
       `Fetching messages for chat ${chatId} user=${userId} limit=${limit} cursor=${

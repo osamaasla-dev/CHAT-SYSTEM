@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 // import { randomUUID } from 'node:crypto';
 import { MediaType, MediaContext } from '@prisma/client';
+import { RateLimitService } from 'src/common/services/rate-limit.service';
+import { MEDIA_RATE_LIMITS } from '../media.constants';
 import { MediaUploadService } from './media-upload.service';
 import { MediaRepository } from '../repositories/media.repository';
 import { MediaAssetDeleteService } from './media-asset-delete.service';
@@ -19,6 +21,7 @@ export class ModeratedMediaUploadService {
     private readonly mediaUploadService: MediaUploadService,
     private readonly mediaRepository: MediaRepository,
     private readonly mediaAssetDeleteService: MediaAssetDeleteService,
+    private readonly rateLimitService: RateLimitService,
     // private readonly imageModerationService: ImageModerationService,
   ) {}
 
@@ -28,13 +31,27 @@ export class ModeratedMediaUploadService {
       metadata?: Record<string, unknown>;
     },
   ): Promise<ModeratedUploadResult> {
-    this.logger.log(
-      `Uploading moderated image for author ${params.authorId} started`,
-    );
+    const authorId = params.authorId.trim();
+    const folder = params.folder?.trim() || 'CHAT-SYSTEM';
+
+    if (!authorId) {
+      throw new BadRequestException('INVALID_AUTHOR_ID');
+    }
+
+    const { keyPrefix, limit, windowSeconds } = MEDIA_RATE_LIMITS.upload;
+    await this.rateLimitService.enforceRateLimit({
+      keyPrefix,
+      identifier: authorId,
+      limit,
+      windowSeconds,
+      logContext: `media:upload userId=${authorId}`,
+    });
+
+    this.logger.log(`Uploading moderated image for author ${authorId} started`);
 
     const upload = await this.mediaUploadService.execute({
       stream: params.stream,
-      folder: params.folder,
+      folder,
     });
 
     try {
@@ -59,13 +76,13 @@ export class ModeratedMediaUploadService {
       // }
 
       const media = await this.mediaRepository.create({
-        ownerId: params.authorId,
+        ownerId: authorId,
         type: MediaType.IMAGE,
         context: MediaContext.TEMP,
         publicId: upload.publicId,
       });
       this.logger.log(
-        `Uploading moderated image for author ${params.authorId} success`,
+        `Uploading moderated image for author ${authorId} success`,
       );
       return { mediaId: media.id, publicId: media.publicId };
     } catch (error) {
@@ -74,7 +91,14 @@ export class ModeratedMediaUploadService {
           .deleteByPublicId(upload.publicId)
           .catch(() => undefined);
       }
-      this.logger.warn(`Media moderation failed`, error as Error);
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
+      this.logger.warn(`Media moderation failed: ${errorMessage}`);
+
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+
       throw new BadRequestException('FAILED');
     }
   }

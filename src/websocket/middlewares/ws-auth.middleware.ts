@@ -9,7 +9,7 @@ export function createWsAuthMiddleware(
 ) {
   return async (socket: Socket, next: (err?: Error) => void) => {
     const cookies = cookie.parse(socket.handshake.headers.cookie || '');
-    const token = cookies['access_token'];
+    const token = cookies['access_token']?.trim();
 
     if (!token) {
       return next(new Error('UNAUTHORIZED'));
@@ -17,12 +17,18 @@ export function createWsAuthMiddleware(
 
     try {
       const payload = accessTokenService.verify(token);
+      const userId = payload.sub?.trim();
+      const sessionId = payload.sessionId?.trim();
+
+      if (!userId || !sessionId) {
+        return next(new Error('UNAUTHORIZED'));
+      }
 
       socket.user = {
-        id: payload.sub,
+        id: userId,
         email: payload.email,
         role: payload.role,
-        sessionId: payload.sessionId,
+        sessionId,
       };
 
       const session = await sessionRevocationService.findSessionById(

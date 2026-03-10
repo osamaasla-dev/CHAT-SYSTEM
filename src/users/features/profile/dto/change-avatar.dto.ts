@@ -1,7 +1,6 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { ValidId } from 'src/common/validations/valid-id.decorator';
 
 export class ChangeAvatarDto {
-  @IsString()
-  @IsNotEmpty()
+  @ValidId()
   avatarMediaId!: string;
 }

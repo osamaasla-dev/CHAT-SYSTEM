@@ -21,31 +21,43 @@ export class SignupService {
   ) {}
 
   async execute(params: { name: string; email: string; password: string }) {
-    const { name, email, password } = params;
+    const normalizedName = params.name.trim();
+    const normalizedEmail = params.email.trim().toLowerCase();
+    const { password } = params;
 
-    await this.accountLoggingService.signupStarted(email, name);
+    if (!normalizedName || !normalizedEmail) {
+      throw new BadRequestException('INVALID_INPUT');
+    }
+
+    await this.accountLoggingService.signupStarted(
+      normalizedEmail,
+      normalizedName,
+    );
 
     const { limit, windowSeconds, keyPrefix } = ACCOUNT_RATE_LIMITS.SIGNUP;
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: email,
+      identifier: normalizedEmail,
       limit,
       windowSeconds,
-      logContext: `email=${email}`,
+      logContext: `email=${normalizedEmail}`,
     });
 
-    this.logger.log('Signup flow started', email);
+    this.logger.log(`Signup flow started for email=${normalizedEmail}`);
     const [existingUser, pendingEmailUser] = await Promise.all([
-      this.userAuthEmailService.findByEmail(email),
-      this.userAuthEmailService.findByPendingEmail(email),
+      this.userAuthEmailService.findByEmail(normalizedEmail),
+      this.userAuthEmailService.findByPendingEmail(normalizedEmail),
     ]);
 
     if (pendingEmailUser) {
       this.logger.warn(
         'Email is pending verification on another account',
-        email,
+        normalizedEmail,
       );
-      await this.accountLoggingService.signupFailed(email, 'EMAIL_EXISTS');
+      await this.accountLoggingService.signupFailed(
+        normalizedEmail,
+        'EMAIL_EXISTS',
+      );
       throw new BadRequestException('EMAIL_EXISTS');
     }
 
@@ -53,9 +65,9 @@ export class SignupService {
 
     if (existingUser) {
       if (existingUser.status !== UserStatus.PENDING) {
-        this.logger.warn('User already exists', email);
+        this.logger.warn('User already exists', normalizedEmail);
         await this.accountLoggingService.signupFailed(
-          email,
+          normalizedEmail,
           'USER_ALREADY_EXISTS',
         );
         throw new BadRequestException('EMAIL_EXISTS');
@@ -63,14 +75,14 @@ export class SignupService {
 
       const { digest, expiresAt } =
         await this.mailService.sendVerificationEmail({
-          to: email,
-          userName: name,
+          to: normalizedEmail,
+          userName: normalizedName,
         });
 
       const refreshedUser =
         await this.userAuthAccountService.refreshPendingUser({
           userId: existingUser.id,
-          name,
+          name: normalizedName,
           hashedPassword,
           verificationDigest: digest,
           verificationExpiresAt: expiresAt,
@@ -95,17 +107,17 @@ export class SignupService {
     }
 
     const username =
-      await this.userAuthAccountService.generateUniqueUsername(name);
+      await this.userAuthAccountService.generateUniqueUsername(normalizedName);
 
     const { digest, expiresAt } = await this.mailService.sendVerificationEmail({
-      to: email,
-      userName: name,
+      to: normalizedEmail,
+      userName: normalizedName,
     });
 
     const user = await this.userAuthAccountService.createUser({
-      name,
+      name: normalizedName,
       username,
-      email,
+      email: normalizedEmail,
       password: hashedPassword,
       status: UserStatus.PENDING,
       emailVerificationToken: digest,

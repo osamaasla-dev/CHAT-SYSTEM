@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ModerationClientService } from './moderation-client.service';
 import {
   ImageModerationParams,
@@ -12,16 +12,26 @@ export class ImageModerationService {
   constructor(private readonly moderationClient: ModerationClientService) {}
 
   async moderate(params: ImageModerationParams): Promise<ModerationResult> {
+    const normalizedUrl = params.url.trim();
+    const normalizedContentId = params.contentId.trim();
+    const normalizedAuthorId = params.authorId.trim();
+
+    if (!normalizedUrl || !normalizedContentId || !normalizedAuthorId) {
+      throw new BadRequestException('INVALID_MODERATION_IMAGE_PAYLOAD');
+    }
+
     try {
-      this.logger.log(`Moderating image ${params.url} started`);
+      this.logger.log(
+        `Moderating image started contentId=${normalizedContentId}`,
+      );
       const client = this.moderationClient.getClient();
       const result = await client.content.submit({
         content: {
           type: 'image',
-          url: params.url,
+          url: normalizedUrl,
         },
-        contentId: params.contentId,
-        authorId: params.authorId,
+        contentId: normalizedContentId,
+        authorId: normalizedAuthorId,
         metadata: params.metadata,
       });
 

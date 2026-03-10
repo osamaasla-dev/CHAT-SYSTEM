@@ -14,33 +14,49 @@ export class ChangeProfileNameService {
   ) {}
 
   async execute(userId: string, name: string): Promise<void> {
+    const normalizedUserId = userId.trim();
+    const normalizedName = name.trim();
+
+    if (!normalizedUserId) {
+      throw new BadRequestException('INVALID_USER_ID');
+    }
+
+    if (!normalizedName) {
+      throw new BadRequestException('INVALID_NAME');
+    }
+
     const { keyPrefix, limit, windowSeconds } = PROFILE_RATE_LIMITS.changeName;
 
     await this.rateLimitService.enforceRateLimit({
       keyPrefix,
-      identifier: userId,
+      identifier: normalizedUserId,
       limit,
       windowSeconds,
-      logContext: `profile:name:change userId=${userId}`,
+      logContext: `profile:name:change userId=${normalizedUserId}`,
     });
 
     try {
-      this.logger.log(`Changing name for user ${userId} started`);
-      const user = await this.usersService.ensureUserExists(userId);
-      this.logger.log(`Changing name for user ${userId} successfully`);
+      this.logger.log(`Changing name for user ${normalizedUserId} started`);
+      const user = await this.usersService.ensureUserExists(normalizedUserId);
 
-      if (user.name === name) {
+      if (user.name === normalizedName) {
         return;
       }
       await this.usersRepository.update(
-        { id: userId },
+        { id: normalizedUserId },
         {
-          name,
+          name: normalizedName,
         },
       );
-      this.logger.log(`Changing name for user ${userId} successfully`);
+      this.logger.log(
+        `Changing name for user ${normalizedUserId} successfully`,
+      );
     } catch (error) {
-      this.logger.error(`Changing name for user ${userId} failed`, error);
+      const errorMessage =
+        error instanceof Error ? error.message : 'UNKNOWN_ERROR';
+      this.logger.error(
+        `Changing name for user ${normalizedUserId} failed: ${errorMessage}`,
+      );
       throw new BadRequestException('FAILED');
     }
   }
