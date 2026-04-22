@@ -237,12 +237,7 @@ export class MessageRepository {
       },
       orderBy: { createdAt: 'desc' },
       take: limit + 1,
-      ...(cursor
-        ? {
-            cursor: { id: cursor },
-            skip: 1,
-          }
-        : {}),
+      ...(cursor ? { cursor: { id: cursor } } : {}),
       include: {
         receipts: {
           select: {

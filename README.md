@@ -1,98 +1,143 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Realtime Chat Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Production-grade NestJS backend for a realtime chat system with MFA auth, idempotent messaging, receipts, notifications, and Socket.IO events.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Stack
+- NestJS 11 + Fastify
+- TypeScript (strict)
+- Prisma + SQLite (better-sqlite3)
+- Upstash Redis REST
+- Socket.IO
+- Cloudinary (media)
+- Resend (email)
 
-## Description
+## Architecture Rules
+- Controllers are thin: input validation and service calls only.
+- Services orchestrate use-cases with `execute(...)` style methods.
+- Repositories own database access. No direct Prisma access from controllers/services.
+- Cross-module access goes through exported services, not repositories.
+- Multi-entity writes run inside transactions.
+- Realtime events emit only after DB commit.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Core Modules
+- auth, sessions, users, settings
+- chats, messages, notifications
+- contacts, blocks, presence
+- media, moderation
+- websocket, common, logging, redis, prisma
 
-## Project setup
+## API Conventions
+- Success: `{ "status": "success", "data": ... }`
+- Error: `{ "status": "error", "statusCode": number, "message": string | string[] }`
+- Pagination: `limit` + `cursor` with `meta.nextCursor`, max limit 50 unless a feature overrides it.
 
+## Environment Variables
+Required at startup (services validate on boot):
+- `DATABASE_URL` (defaults to `file:./dev.db` if not set)
+- `JWT_SECRET`
+- `JWT_EXPIRES_IN`
+- `JWT_REFRESH_SECRET`
+- `JWT_REFRESH_EXPIRES_IN`
+- `UPSTASH_REDIS_REST_URL`
+- `UPSTASH_REDIS_REST_TOKEN`
+- `RESEND_API_KEY`
+- `SENDER_EMAIL`
+- `EMAIL_VERIFICATION_URL`
+- `FRONTEND_PASSWORD_RESET_URL`
+- `FRONTEND_EMAIL_REDIRECT_URL`
+- `FRONTEND_GOOGLE_REDIRECT_URL`
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `GOOGLE_REDIRECT_URI`
+- `CLOUDINARY_CLOUD_NAME`
+- `CLOUDINARY_API_KEY`
+- `CLOUDINARY_API_SECRET`
+
+Optional:
+- `GOOGLE_STATE_TOKEN_TTL_S`
+- `MEDIA_URL_TTL_SECONDS`
+- `MODAPI_SECRET_KEY`
+- `NODE_ENV` (affects secure cookies)
+
+## Runtime
+- HTTP API: http://localhost:4000
+- WebSocket gateway: Socket.IO namespace on the same host
+- CORS: http://localhost:5173
+
+## Feature Highlights
+- Auth: signup, login with MFA, refresh/logout, session revoke, Google OAuth.
+- Chats: private chat open/create, list with search and unread filter, clear/delete, mute.
+- Messages: idempotent send (`clientMessageId`), receipts (delivered/seen), edit/delete, reactions, pagination.
+- Notifications: unread count + realtime updates.
+- WebSocket: authenticated connect, join/leave, typing, message events, receipt sync, presence.
+
+## Local Setup
 ```bash
-$ npm install
+npm install
+
+# Prisma (SQLite)
+npx prisma migrate dev
+
+# Start API
+npm run dev
 ```
 
-## Compile and run the project
+## Testing
+- Unit tests (excludes `.e2e-spec.ts` by default):
+  - `npm test`
+- E2E tests:
+  - `npm run test:e2e`
+- Smoke/regression:
+  - `node scripts/run-step3-smoke.cjs` (requires a running backend)
 
-```bash
-# development
-$ npm run start
+Feature testing coverage should include:
+- Reactions: add/remove/change, reject duplicate emoji
+- Messages: idempotent send, edit/delete windows, delivered/seen receipts
+- Chats: private chat create, list, clear/delete, mute/unmute
+- Auth/security: MFA challenge/verify and session safety
 
-# watch mode
-$ npm run start:dev
+## Realtime Events
+Socket.IO events cover:
+- Message events: `message:new`, `message:edited`, `message:deleted`, `message:reaction:updated`
+- Typing events: `chat:typing`
+- Presence events: `chat:presence:update`
+- Receipt events: `message:receipt:update`, `message:seen`, `message:sync-delivered`
 
-# production mode
-$ npm run start:prod
-```
+## Project Structure
+- `src/` application modules and shared infrastructure
+- `prisma/` schema, migrations, and seed
+- `test/` testing strategy and coverage checklists
+- `scripts/` smoke and regression helpers
+- `dist/` build output
 
-## Run tests
+## `src/` Architecture
+- `auth/` authentication, MFA, tokens, OAuth, session entry points
+- `sessions/` session lifecycle, revocation, introspection
+- `users/` account, profile, search
+- `settings/` privacy and notification settings
+- `chats/` chat open/list/clear/delete/mute
+- `messages/` send/edit/delete, receipts, reactions, pagination
+- `notifications/` unread count and realtime updates
+- `contacts/` contact management
+- `blocks/` block/unblock flows
+- `presence/` online/offline and presence state
+- `media/` upload, delete, URLs
+- `moderation/` text/image moderation
+- `websocket/` gateway and realtime orchestration
+- `common/` shared services, interceptors, filters
+- `logging/` structured logging
+- `redis/` Upstash Redis wrapper
+- `prisma/` Prisma service and DB bootstrap
 
-```bash
-# unit tests
-$ npm run test
+## Project Status
+Stabilization and security hardening are tracked in `BACKEND_STABILIZATION_CHECKLIST.md`.
+The architecture and contracts are defined in `AI_PROJECT_CONTEXT.md`.
 
-# e2e tests
-$ npm run test:e2e
+## Infra Dependencies
+- Redis (Upstash) for rate limits and MFA flows
+- Cloudinary for media storage and signed URLs
+- Resend for transactional email delivery
 
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+## Related Docs
+- `test/TESTING_STRATEGY.md`
+- `test/TEST_COVERAGE_CHECKLIST.md`

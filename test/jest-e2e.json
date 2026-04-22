@@ -1,12 +1,16 @@
 {
   "moduleFileExtensions": ["js", "json", "ts"],
-  "rootDir": ".",
+  "rootDir": "..",
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
   },
+  "setupFiles": ["<rootDir>/test/test-env.ts"],
+  "globalSetup": "<rootDir>/test/jest-e2e-global-setup.ts",
+  "setupFilesAfterEnv": ["<rootDir>/test/jest-e2e-setup.ts"],
+  "maxWorkers": 1,
   "moduleNameMapper": {
-    "^src/(.*)$": "<rootDir>/../src/$1"
+    "^src/(.*)$": "<rootDir>/src/$1"
   }
 }
